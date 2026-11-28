@@ -1,852 +1,1130 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  CalendarDays,
-  Home,
-  Plus,
-  MessageSquare,
-  User,
-  Search,
-  Mic,
-  Bell,
-  Menu,
-  ChevronDown,
-  Check,
-  X,
-  Sparkles,
-  BookOpen,
-  ArrowRight,
-  Maximize2,
-  Columns3,
-  Smartphone,
+  BookOpen, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft,
+  ChevronRight, Circle, Clock3, Command, Flame, GraduationCap,
+  LayoutDashboard, Menu, Moon, MoreHorizontal, Plus, Search, Settings,
+  Sparkles, Sun, Target, TrendingUp, X, Zap,
 } from 'lucide-react'
 
-// Subject data matching the 2-column gradient cards from Home screen
-const SUBJECTS = [
-  { id: 'math', name: 'Mathematics', gradient: 'linear-gradient(135deg, #7c3aed 0%, #6366f1 100%)', shadow: 'rgba(99, 102, 241, 0.35)' },
-  { id: 'chem', name: 'Chemistry', gradient: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)', shadow: 'rgba(234, 88, 12, 0.35)' },
-  { id: 'phys', name: 'Physics', gradient: 'linear-gradient(135deg, #c026d3 0%, #db2777 100%)', shadow: 'rgba(219, 39, 119, 0.35)' },
-  { id: 'reas', name: 'Reasoning', gradient: 'linear-gradient(135deg, #d97706 0%, #a16207 100%)', shadow: 'rgba(180, 83, 9, 0.35)' },
-  { id: 'bio', name: 'Biology', gradient: 'linear-gradient(135deg, #86efac 0%, #22c55e 100%)', shadow: 'rgba(34, 197, 94, 0.35)' },
-  { id: 'stat', name: 'Statistics', gradient: 'linear-gradient(135deg, #64748b 0%, #0284c7 100%)', shadow: 'rgba(2, 132, 199, 0.35)' },
-  { id: 'cs', name: 'Computer Science', gradient: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', shadow: 'rgba(29, 78, 216, 0.35)' },
-  { id: 'econ', name: 'Economics', gradient: 'linear-gradient(135deg, #eab308 0%, #84cc16 100%)', shadow: 'rgba(132, 204, 22, 0.35)' },
+type Subject = {
+  name: string
+  color: string
+  difficulty: string
+  target: number
+  progress: number
+  exam: string
+}
+
+type Task = {
+  id: number
+  title: string
+  subject: string
+  type: string
+  deadline: string
+  priority: string
+  hours: number
+  status: string
+}
+
+type Prefs = {
+  dark: boolean
+  dailyTarget: number
+  studyDuration: number
+  breakDuration: number
+}
+
+const DEFAULT_SUBJECTS: Subject[] = [
+  { name: 'Data Structures', color: '#6366f1', difficulty: 'Advanced', target: 8, progress: 72, exam: 'Dec 12, 2026' },
+  { name: 'Database Systems', color: '#0d9488', difficulty: 'Intermediate', target: 6, progress: 58, exam: 'Dec 16, 2026' },
+  { name: 'Operating Systems', color: '#f59e0b', difficulty: 'Advanced', target: 7, progress: 46, exam: 'Dec 19, 2026' },
+  { name: 'Web Development', color: '#ec4899', difficulty: 'Intermediate', target: 5, progress: 83, exam: 'Dec 22, 2026' },
+  { name: 'Mathematics', color: '#3b82f6', difficulty: 'Advanced', target: 6, progress: 64, exam: 'Dec 27, 2026' },
 ]
 
-// Upcoming deadlines matching Lesson Schedule screen
-const INITIAL_DEADLINES = [
-  {
-    id: 1,
-    subject: 'Physics',
-    badgeBg: '#1e3a8a',
-    cardBg: '#e0edff',
-    title: 'Physics Midterm',
-    date: 'March 18',
-    prepPercent: 25,
-    progressTrack: '#c7dcfb',
-    progressFill: '#1d4ed8',
-    textColor: '#1e293b',
-    dueToday: false,
-  },
-  {
-    id: 2,
-    subject: 'Biology',
-    badgeBg: '#14532d',
-    cardBg: '#e2f0d9',
-    title: 'Bio- Assignment',
-    date: 'March 20',
-    prepPercent: 70,
-    progressTrack: '#c8e6b8',
-    progressFill: '#15803d',
-    textColor: '#14532d',
-    dueToday: false,
-  },
-  {
-    id: 3,
-    subject: 'Chemistry',
-    badgeBg: '#7c2d12',
-    cardBg: '#ffedd5',
-    title: 'Lab Report: Organic Synthesis',
-    date: 'March 24',
-    prepPercent: 45,
-    progressTrack: '#fed7aa',
-    progressFill: '#ea580c',
-    textColor: '#7c2d12',
-    dueToday: false,
-  },
+const DEFAULT_TASKS: Task[] = [
+  { id: 1, title: 'Assignment 2: Normalization', subject: 'Database Systems', type: 'Assignment', deadline: 'Today, 11:59 PM', priority: 'High', hours: 2, status: 'In Progress' },
+  { id: 2, title: 'Mid-term revision', subject: 'Operating Systems', type: 'Revision', deadline: 'Tomorrow', priority: 'High', hours: 3, status: 'Pending' },
+  { id: 3, title: 'Linked list practice set', subject: 'Data Structures', type: 'Practice', deadline: 'Nov 30', priority: 'Medium', hours: 1.5, status: 'Pending' },
+  { id: 4, title: 'Mini project: Study tracker', subject: 'Web Development', type: 'Project', deadline: 'Dec 03', priority: 'Medium', hours: 4, status: 'In Progress' },
+  { id: 5, title: 'Unit 4 problem set', subject: 'Mathematics', type: 'Practice', deadline: 'Dec 05', priority: 'Low', hours: 2, status: 'Completed' },
 ]
+
+const DEFAULT_PREFS: Prefs = {
+  dark: false,
+  dailyTarget: 4,
+  studyDuration: 50,
+  breakDuration: 10,
+}
+
+const NAV_ITEMS = [
+  { name: 'Dashboard', icon: LayoutDashboard },
+  { name: 'Subjects', icon: BookOpen },
+  { name: 'Tasks', icon: CheckCircle2 },
+  { name: 'Timetable', icon: CalendarDays },
+  { name: 'Progress', icon: TrendingUp },
+  { name: 'Settings', icon: Settings },
+]
+
+const SESSIONS = [
+  { time: '09:00', end: '10:30', title: 'DSA · Trees & graphs', note: 'Deep focus · 90 min', color: '#6366f1', icon: 'D' },
+  { time: '11:00', end: '12:00', title: 'Database Systems', note: 'Review normalization', color: '#0d9488', icon: 'DB' },
+  { time: '14:00', end: '15:30', title: 'Operating Systems', note: 'Process scheduling', color: '#f59e0b', icon: 'OS' },
+  { time: '16:00', end: '17:00', title: 'Web Development', note: 'Project sprint', color: '#ec4899', icon: 'W' },
+]
+
+const WEEK_HOURS = [3.5, 2.4, 4.3, 2.8, 3.7, 1.8, 0.9]
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+const STORAGE_KEY = 'studyflow-data'
 
 export default function StudyFlowApp() {
-  const [activeTab, setActiveTab] = useState<'welcome' | 'home' | 'schedule'>('home')
-  const [showAllThree, setShowAllThree] = useState(true)
-  const [selectedDay, setSelectedDay] = useState(14)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [toastMessage, setToastMessage] = useState('')
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-  const [deadlines, setDeadlines] = useState(INITIAL_DEADLINES)
-  const [newTitle, setNewTitle] = useState('')
-  const [newSubject, setNewSubject] = useState('Mathematics')
-  const [newDate, setNewDate] = useState('March 28')
+  const [page, setPage] = useState('Dashboard')
+  const [subjects, setSubjects] = useState(DEFAULT_SUBJECTS)
+  const [tasks, setTasks] = useState(DEFAULT_TASKS)
+  const [prefs, setPrefs] = useState(DEFAULT_PREFS)
+  const [filter, setFilter] = useState('All')
+  const [modal, setModal] = useState<'subject' | 'task' | null>(null)
+  const [toast, setToast] = useState('')
+  const [mobileNav, setMobileNav] = useState(false)
+  const [week, setWeek] = useState(0)
+  const [generating, setGenerating] = useState(false)
+  const [query, setQuery] = useState('')
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    window.setTimeout(() => setToastMessage(''), 3000)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (!saved) return
+      const data = JSON.parse(saved)
+      if (data.subjects) setSubjects(data.subjects)
+      if (data.tasks) setTasks(data.tasks)
+      setPrefs({
+        dark: data.dark ?? false,
+        dailyTarget: data.dailyTarget ?? 4,
+        studyDuration: data.studyDuration ?? 50,
+        breakDuration: data.breakDuration ?? 10,
+      })
+    } catch {
+      // Ignore corrupt local storage and stick with defaults
+    }
+  }, [])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ subjects, tasks, ...prefs }))
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [subjects, tasks, prefs])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(''), 3200)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const completed = tasks.filter(t => t.status === 'Completed').length
+  const openCount = tasks.length - completed
+  const overall = Math.round(subjects.reduce((sum, s) => sum + s.progress, 0) / Math.max(subjects.length, 1))
+
+  const visibleTasks = useMemo(() => {
+    const q = query.toLowerCase()
+    return tasks.filter(t => {
+      const matchesQuery = `${t.title} ${t.subject}`.toLowerCase().includes(q)
+      const matchesFilter = filter === 'All' || (filter === 'High Priority' ? t.priority === 'High' : t.status === filter)
+      return matchesQuery && matchesFilter
+    })
+  }, [tasks, filter, query])
+
+  function generateSchedule() {
+    setGenerating(true)
+    window.setTimeout(() => {
+      setGenerating(false)
+      setToast('Your new study plan is ready!')
+    }, 1100)
   }
 
-  const handleAddNewTask = (e: React.FormEvent) => {
+  function toggleTask(id: number) {
+    setTasks(prev => prev.map(t => (t.id === id ? { ...t, status: t.status === 'Completed' ? 'Pending' : 'Completed' } : t)))
+    setToast('Task status updated successfully')
+  }
+
+  function addSubject(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!newTitle.trim()) return
+    const form = new FormData(e.currentTarget)
+    const name = String(form.get('name')).trim()
+    if (!name) return
 
-    const newTask = {
-      id: Date.now(),
-      subject: newSubject,
-      badgeBg: '#4338ca',
-      cardBg: '#ede9fe',
-      title: newTitle.trim(),
-      date: newDate || 'March 30',
-      prepPercent: 10,
-      progressTrack: '#ddd6fe',
-      progressFill: '#6366f1',
-      textColor: '#3730a3',
-      dueToday: false,
-    }
+    setSubjects(prev => [
+      ...prev,
+      {
+        name,
+        color: String(form.get('color')),
+        difficulty: String(form.get('difficulty')),
+        target: Number(form.get('target')),
+        progress: 0,
+        exam: 'Not scheduled',
+      },
+    ])
+    setModal(null)
+    setToast('Subject added to your planner')
+  }
 
-    setDeadlines(prev => [...prev, newTask])
-    setIsAddModalOpen(false)
-    setNewTitle('')
-    showToast('Task added to Lesson Schedule!')
+  function addTask(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    const title = String(form.get('title')).trim()
+    if (!title) return
+
+    setTasks(prev => [
+      {
+        id: Date.now(),
+        title,
+        subject: String(form.get('subject')),
+        type: String(form.get('type')),
+        deadline: String(form.get('deadline')) || 'No deadline',
+        priority: String(form.get('priority')),
+        hours: Number(form.get('hours')),
+        status: 'Pending',
+      },
+      ...prev,
+    ])
+    setModal(null)
+    setToast('Task added to your list')
+  }
+
+  function goTo(name: string) {
+    setPage(name)
+    setMobileNav(false)
+  }
+
+  function resetData() {
+    setSubjects(DEFAULT_SUBJECTS)
+    setTasks(DEFAULT_TASKS)
+    setPrefs(DEFAULT_PREFS)
+    setToast('Demo data restored')
+  }
+
+  function updatePref<K extends keyof Prefs>(key: K, value: Prefs[K]) {
+    setPrefs(prev => ({ ...prev, [key]: value }))
   }
 
   return (
-    <div className="studyflow-showcase-wrapper">
-      {/* Top Bar for View Controls & Branding */}
-      <header className="showcase-topbar">
-        <div className="brand-pill">
-          <div className="logo-spark">✦</div>
-          <span className="logo-text">
-            <strong>Study</strong>Flow
-          </span>
-          <span className="badge-pill">Mobile UI Suite</span>
-        </div>
-
-        <div className="view-switch-tabs">
-          <button
-            className={`view-switch-btn ${showAllThree ? 'active' : ''}`}
-            onClick={() => setShowAllThree(true)}
-            title="Display all 3 screens side-by-side"
-          >
-            <Columns3 size={16} />
-            <span>Showcase (3 Screens)</span>
-          </button>
-          <button
-            className={`view-switch-btn ${!showAllThree ? 'active' : ''}`}
-            onClick={() => setShowAllThree(false)}
-            title="Switch to single interactive phone"
-          >
-            <Smartphone size={16} />
-            <span>Interactive Phone</span>
+    <div className={`studyflow ${prefs.dark ? 'theme-dark' : ''}`}>
+      <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
+        <div className="brand">
+          <div className="brand-mark"><Command size={19} strokeWidth={2.6} /></div>
+          <span>studyflow</span>
+          <span className="brand-dot">.</span>
+          <button className="mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation">
+            <X size={18} />
           </button>
         </div>
-      </header>
 
-      {/* Main Showcase Stage */}
-      <main className="showcase-stage">
-        {showAllThree ? (
-          /* Three-screen layout directly matching the attached UI */
-          <div className="three-phones-row">
-            {/* SCREEN 1: Welcome Screen */}
-            <div className="phone-mockup welcome-mockup">
-              <PhoneFrame>
-                <WelcomeScreen
-                  onGetStarted={() => {
-                    setActiveTab('home')
-                    showToast('Welcome to StudyFlow! 🚀')
-                  }}
-                />
-              </PhoneFrame>
+        <div className="workspace-label">WORKSPACE</div>
+        <nav aria-label="Main navigation">
+          {NAV_ITEMS.map(({ name, icon: Icon }) => (
+            <button
+              key={name}
+              className={`nav-link ${page === name ? 'active' : ''}`}
+              onClick={() => goTo(name)}
+            >
+              <Icon size={18} strokeWidth={1.8} />
+              <span>{name}</span>
+              {name === 'Tasks' && <span className="nav-count">{openCount}</span>}
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="weekly-goal">
+            <div className="goal-head">
+              <span>Weekly goal</span>
+              <Target size={16} />
             </div>
-
-            {/* SCREEN 2: Home Screen */}
-            <div className="phone-mockup home-mockup">
-              <PhoneFrame>
-                <HomeScreen
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  onSubjectClick={sub => showToast(`Selected subject: ${sub}`)}
-                  onJoinNow={() => showToast('🎉 Enrolled in StudyFlow Pro with 50% OFF!')}
-                  onNavCalendar={() => {
-                    setActiveTab('schedule')
-                    showToast('Opened Lesson Schedule 📅')
-                  }}
-                  onNavAdd={() => setIsAddModalOpen(true)}
-                />
-              </PhoneFrame>
+            <strong>18.5 <small>/ 32 hrs</small></strong>
+            <div className="goal-track"><span style={{ width: '58%' }} /></div>
+            <p>You&apos;re doing great, keep it up!</p>
+          </div>
+          <div className="user-profile">
+            <div className="avatar">R</div>
+            <div className="user-copy">
+              <strong>Rahul S.</strong>
+              <span>Computer Science</span>
             </div>
+            <MoreHorizontal size={19} className="user-more" />
+          </div>
+        </div>
+      </aside>
 
-            {/* SCREEN 3: Lesson Schedule Screen */}
-            <div className="phone-mockup schedule-mockup">
-              <PhoneFrame>
-                <ScheduleScreen
-                  selectedDay={selectedDay}
-                  onSelectDay={d => {
-                    setSelectedDay(d)
-                    showToast(`Selected March ${d}, 2026`)
-                  }}
-                  deadlines={deadlines}
-                  onNavHome={() => {
-                    setActiveTab('home')
-                    showToast('Returned to Home 🏠')
-                  }}
-                  onNavAdd={() => setIsAddModalOpen(true)}
-                />
-              </PhoneFrame>
+      {mobileNav && <button className="nav-scrim" aria-label="Close menu" onClick={() => setMobileNav(false)} />}
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="top-left">
+            <button className="mobile-menu icon-button" onClick={() => setMobileNav(true)} aria-label="Open navigation">
+              <Menu size={20} />
+            </button>
+            <div className="breadcrumb">
+              Workspace <ChevronRight size={14} /> <span>{page}</span>
             </div>
           </div>
-        ) : (
-          /* Single Interactive Phone with Tab Switcher */
-          <div className="single-phone-container">
-            <div className="phone-tabs-bar">
-              <button
-                className={`phone-tab ${activeTab === 'welcome' ? 'active' : ''}`}
-                onClick={() => setActiveTab('welcome')}
-              >
-                1. Welcome
-              </button>
-              <button
-                className={`phone-tab ${activeTab === 'home' ? 'active' : ''}`}
-                onClick={() => setActiveTab('home')}
-              >
-                2. Home Screen
-              </button>
-              <button
-                className={`phone-tab ${activeTab === 'schedule' ? 'active' : ''}`}
-                onClick={() => setActiveTab('schedule')}
-              >
-                3. Lesson Schedule
-              </button>
-            </div>
 
-            <div className="phone-mockup focused-mockup">
-              <PhoneFrame>
-                {activeTab === 'welcome' && (
-                  <WelcomeScreen
-                    onGetStarted={() => {
-                      setActiveTab('home')
-                      showToast('Welcome to StudyFlow! 🚀')
-                    }}
-                  />
-                )}
-                {activeTab === 'home' && (
-                  <HomeScreen
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    onSubjectClick={sub => showToast(`Selected subject: ${sub}`)}
-                    onJoinNow={() => showToast('🎉 Enrolled in StudyFlow Pro with 50% OFF!')}
-                    onNavCalendar={() => setActiveTab('schedule')}
-                    onNavAdd={() => setIsAddModalOpen(true)}
-                  />
-                )}
-                {activeTab === 'schedule' && (
-                  <ScheduleScreen
-                    selectedDay={selectedDay}
-                    onSelectDay={setSelectedDay}
-                    deadlines={deadlines}
-                    onNavHome={() => setActiveTab('home')}
-                    onNavAdd={() => setIsAddModalOpen(true)}
-                  />
-                )}
-              </PhoneFrame>
-            </div>
+          <div className="top-actions">
+            <label className="searchbox">
+              <Search size={16} />
+              <input
+                aria-label="Search tasks"
+                placeholder="Search anything..."
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+              />
+              <kbd>⌘ K</kbd>
+            </label>
+            <span className="top-divider" />
+            <button className="icon-button" aria-label="Toggle theme" onClick={() => updatePref('dark', !prefs.dark)}>
+              {prefs.dark ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <button className="avatar top-avatar" aria-label="Rahul profile">R</button>
           </div>
-        )}
+        </header>
+
+        <div className="content">
+          {page === 'Dashboard' && (
+            <Dashboard
+              subjects={subjects}
+              tasks={tasks}
+              completed={completed}
+              overall={overall}
+              generating={generating}
+              onGenerate={generateSchedule}
+              onNavigate={goTo}
+              onComplete={toggleTask}
+            />
+          )}
+          {page === 'Subjects' && <Subjects subjects={subjects} onAdd={() => setModal('subject')} />}
+          {page === 'Tasks' && (
+            <Tasks
+              tasks={visibleTasks}
+              subjects={subjects}
+              filter={filter}
+              setFilter={setFilter}
+              query={query}
+              setQuery={setQuery}
+              onAdd={() => setModal('task')}
+              onComplete={toggleTask}
+            />
+          )}
+          {page === 'Timetable' && (
+            <Timetable week={week} setWeek={setWeek} onGenerate={generateSchedule} generating={generating} />
+          )}
+          {page === 'Progress' && <Progress subjects={subjects} tasks={tasks} overall={overall} completed={completed} />}
+          {page === 'Settings' && <SettingsPage prefs={prefs} onUpdate={updatePref} onReset={resetData} />}
+        </div>
       </main>
 
-      {/* Modal for "+ Add New Task" */}
-      {isAddModalOpen && (
-        <div className="modal-backdrop" onClick={() => setIsAddModalOpen(false)}>
-          <div className="modal-sheet" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Add Study Task</h3>
-              <button className="modal-close" onClick={() => setIsAddModalOpen(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleAddNewTask} className="modal-form">
-              <label>
-                Task Title
-                <input
-                  required
-                  placeholder="e.g. Chapter 4 Practice Set"
-                  value={newTitle}
-                  onChange={e => setNewTitle(e.target.value)}
-                  autoFocus
-                />
+      {modal && (
+        <Modal title={modal === 'subject' ? 'Add a subject' : 'Add a new task'} onClose={() => setModal(null)}>
+          {modal === 'subject' ? (
+            <form onSubmit={addSubject} className="form-grid">
+              <label className="field full">
+                Subject name
+                <input required name="name" placeholder="e.g. Computer Networks" />
               </label>
-
-              <label>
-                Subject
-                <select value={newSubject} onChange={e => setNewSubject(e.target.value)}>
-                  {SUBJECTS.map(s => (
-                    <option key={s.id} value={s.name}>
-                      {s.name}
-                    </option>
-                  ))}
+              <label className="field">
+                Difficulty
+                <select name="difficulty">
+                  <option>Intermediate</option>
+                  <option>Beginner</option>
+                  <option>Advanced</option>
                 </select>
               </label>
-
-              <label>
-                Due Date
-                <input
-                  placeholder="e.g. March 28"
-                  value={newDate}
-                  onChange={e => setNewDate(e.target.value)}
-                />
+              <label className="field">
+                Weekly target (hours)
+                <input required name="target" type="number" min="1" max="40" defaultValue="5" />
               </label>
-
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="cancel-btn"
-                  onClick={() => setIsAddModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="submit-btn">
-                  Add to Schedule
-                </button>
+              <label className="field full">
+                Subject colour
+                <div className="color-choice">
+                  <input type="color" name="color" defaultValue="#7467f0" />
+                  <span>Choose a colour to recognize this subject</span>
+                </div>
+              </label>
+              <div className="form-actions">
+                <button type="button" className="button button-quiet" onClick={() => setModal(null)}>Cancel</button>
+                <button className="button button-primary">Add subject</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Toast notification */}
-      {toastMessage && (
-        <div className="showcase-toast">
-          <Sparkles size={16} />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/* =====================================================================
-   PHONE CHASSIS & BEZEL
-   ===================================================================== */
-function PhoneFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="iphone-chassis">
-      {/* Dynamic Island Notch & Camera */}
-      <div className="iphone-island">
-        <div className="island-lens" />
-      </div>
-
-      {/* Top Status Bar */}
-      <div className="iphone-status-bar">
-        <span className="status-time">9:41</span>
-        <div className="status-icons">
-          {/* Signal bars */}
-          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor">
-            <rect x="0" y="7.5" width="3" height="3.5" rx="0.8" />
-            <rect x="4.5" y="5" width="3" height="6" rx="0.8" />
-            <rect x="9" y="2.5" width="3" height="8.5" rx="0.8" />
-            <rect x="13.5" y="0" width="3" height="11" rx="0.8" />
-          </svg>
-          {/* Wi-Fi */}
-          <svg width="15" height="11" viewBox="0 0 16 12" fill="currentColor">
-            <path d="M8 12a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm-4.2-3.8a6 6 0 0 1 8.4 0 .9.9 0 0 0 1.3-1.3 7.8 7.8 0 0 0-11 0 .9.9 0 1 0 1.3 1.3zm-2.8-2.8a10 10 0 0 1 14 0 .9.9 0 0 0 1.3-1.3 11.8 11.8 0 0 0-16.6 0 .9.9 0 0 0 1.3 1.3z" />
-          </svg>
-          {/* Battery */}
-          <svg width="22" height="11" viewBox="0 0 25 12" fill="currentColor">
-            <rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1" />
-            <rect x="2" y="2" width="14" height="8" rx="2" />
-            <path d="M22.5 4.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-        </div>
-      </div>
-
-      {/* Phone Screen Viewport */}
-      <div className="iphone-screen">{children}</div>
-
-      {/* Home Swipe Indicator */}
-      <div className="iphone-home-indicator">
-        <div className="home-bar" />
-      </div>
-    </div>
-  )
-}
-
-/* =====================================================================
-   SCREEN 1: WELCOME SCREEN
-   ===================================================================== */
-function WelcomeScreen({ onGetStarted }: { onGetStarted: () => void }) {
-  return (
-    <div className="screen-container welcome-screen">
-      {/* Background soft wavy shape */}
-      <div className="welcome-wave-bg">
-        <svg viewBox="0 0 375 420" preserveAspectRatio="none">
-          <path
-            d="M 0,180 C 70,140 180,240 270,160 C 330,100 375,130 375,130 L 375,420 L 0,420 Z"
-            fill="#dbeafe"
-            opacity="0.8"
-          />
-          <path
-            d="M 0,220 C 100,160 200,280 300,190 C 345,140 375,170 375,170 L 375,420 L 0,420 Z"
-            fill="#eef6ff"
-          />
-        </svg>
-      </div>
-
-      {/* Center Study Illustration (Matching students + giant books) */}
-      <div className="welcome-illustration-wrap">
-        <StudentStudyIllustration />
-      </div>
-
-      {/* Branding & Tagline */}
-      <div className="welcome-content">
-        <h1 className="welcome-title">
-          <span>Study</span>
-          <span className="flow-accent">Flow</span>
-        </h1>
-        <p className="welcome-tagline">Plan. Focus. Achieve.</p>
-      </div>
-
-      {/* Bottom Action Area */}
-      <div className="welcome-action-bottom">
-        <button className="get-started-btn" onClick={onGetStarted}>
-          Get Started
-        </button>
-        <p className="login-link">
-          Already have an account? <span onClick={onGetStarted}>Log in</span>
-        </p>
-      </div>
-    </div>
-  )
-}
-
-/* =====================================================================
-   SCREEN 2: HOME SCREEN
-   ===================================================================== */
-function HomeScreen({
-  searchQuery,
-  onSearchChange,
-  onSubjectClick,
-  onJoinNow,
-  onNavCalendar,
-  onNavAdd,
-}: {
-  searchQuery: string
-  onSearchChange: (q: string) => void
-  onSubjectClick: (sub: string) => void
-  onJoinNow: () => void
-  onNavCalendar: () => void
-  onNavAdd: () => void
-}) {
-  const filteredSubjects = SUBJECTS.filter(s =>
-    s.name.toLowerCase().includes(searchQuery.toLowerCase())
-  )
-
-  return (
-    <div className="screen-container home-screen">
-      {/* Scrollable Content */}
-      <div className="screen-scroll-body">
-        {/* Top Header: Avatar + Greeting + Notification */}
-        <div className="home-header">
-          <div className="user-profile-meta">
-            <div className="user-avatar-circle">
-              {/* Cute student avatar */}
-              <svg width="24" height="24" viewBox="0 0 36 36" fill="none">
-                <circle cx="18" cy="18" r="18" fill="#4338ca" />
-                <circle cx="18" cy="14" r="6" fill="#fde68a" />
-                <path
-                  d="M18 20c-5.5 0-10 3.5-10 8h20c0-4.5-4.5-8-10-8z"
-                  fill="#c7d2fe"
-                />
-              </svg>
-            </div>
-            <h2 className="greeting-text">Hello Tina!</h2>
-          </div>
-
-          <button className="header-icon-btn notif-btn" aria-label="Notifications">
-            <Bell size={18} />
-            <span className="notif-dot" />
-          </button>
-        </div>
-
-        {/* Search Bar */}
-        <div className="search-bar-wrap">
-          <Search size={16} className="search-icon" />
-          <input
-            type="text"
-            placeholder="Search any Course"
-            value={searchQuery}
-            onChange={e => onSearchChange(e.target.value)}
-          />
-          <Mic size={16} className="mic-icon" />
-        </div>
-
-        {/* Blue Promotional Banner Card with Book Stack */}
-        <div className="promo-banner-card">
-          <div className="promo-text-side">
-            <h3 className="promo-discount">50% OFF</h3>
-            <span className="promo-date">11 May–11 Aug</span>
-            <button className="promo-join-btn" onClick={onJoinNow}>
-              Join Now
-            </button>
-          </div>
-          <div className="promo-art-side">
-            <BookStackIllustration />
-          </div>
-        </div>
-
-        {/* Subject Header */}
-        <div className="section-title-row">
-          <h3 className="section-heading">Subject</h3>
-          <button className="see-all-btn" onClick={() => onSearchChange('')}>
-            See all
-          </button>
-        </div>
-
-        {/* 2-Column Gradient Subject Cards */}
-        <div className="subject-grid-2col">
-          {filteredSubjects.map(sub => (
-            <button
-              key={sub.id}
-              className="subject-card-btn"
-              style={{
-                background: sub.gradient,
-                boxShadow: `0 6px 16px ${sub.shadow}`,
-              }}
-              onClick={() => onSubjectClick(sub.name)}
-            >
-              <span>{sub.name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Bottom Navigation Bar */}
-      <BottomNavigationBar active="home" onCalendar={onNavCalendar} onAdd={onNavAdd} />
-    </div>
-  )
-}
-
-/* =====================================================================
-   SCREEN 3: LESSON SCHEDULE SCREEN
-   ===================================================================== */
-function ScheduleScreen({
-  selectedDay,
-  onSelectDay,
-  deadlines,
-  onNavHome,
-  onNavAdd,
-}: {
-  selectedDay: number
-  onSelectDay: (d: number) => void
-  deadlines: typeof INITIAL_DEADLINES
-  onNavHome: () => void
-  onNavAdd: () => void
-}) {
-  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-  // March 2026 starts on Sunday (March 1 = Sun)
-  const daysInMarch = Array.from({ length: 31 }, (_, i) => i + 1)
-
-  return (
-    <div className="screen-container schedule-screen">
-      {/* Scrollable Content */}
-      <div className="screen-scroll-body">
-        {/* Header: Menu + Title + Notif & Avatar */}
-        <div className="schedule-header">
-          <button className="header-icon-btn menu-btn" aria-label="Menu">
-            <Menu size={20} />
-          </button>
-          <h2 className="schedule-title">Lesson Schedule</h2>
-          <div className="schedule-header-actions">
-            <button className="header-icon-btn" aria-label="Notifications">
-              <Bell size={18} />
-            </button>
-            <div className="user-avatar-mini">
-              <svg width="22" height="22" viewBox="0 0 36 36" fill="none">
-                <circle cx="18" cy="18" r="18" fill="#4338ca" />
-                <circle cx="18" cy="14" r="6" fill="#fde68a" />
-                <path
-                  d="M18 20c-5.5 0-10 3.5-10 8h20c0-4.5-4.5-8-10-8z"
-                  fill="#c7d2fe"
-                />
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        {/* Monthly Calendar Card */}
-        <div className="calendar-card">
-          {/* Month & Year Selectors */}
-          <div className="calendar-month-row">
-            <div className="month-picker">
-              <strong>March</strong>
-              <ChevronDown size={14} />
-            </div>
-            <div className="year-picker">
-              <strong>2026</strong>
-              <ChevronDown size={14} />
-            </div>
-          </div>
-
-          {/* Weekday headers */}
-          <div className="calendar-weekdays">
-            {weekDays.map(day => (
-              <span key={day}>{day}</span>
-            ))}
-          </div>
-
-          {/* Days Grid */}
-          <div className="calendar-days-grid">
-            {daysInMarch.map(day => {
-              const isSelected = day === selectedDay
-              return (
-                <button
-                  key={day}
-                  className={`day-cell-btn ${isSelected ? 'selected' : ''}`}
-                  onClick={() => onSelectDay(day)}
-                >
-                  <span>{day}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Upcoming Deadlines Header */}
-        <div className="deadlines-heading-row">
-          <h3>Upcoming Deadlines</h3>
-        </div>
-
-        {/* Deadlines Cards */}
-        <div className="deadlines-list">
-          {deadlines.map(item => (
-            <div
-              key={item.id}
-              className="deadline-pill-card"
-              style={{ backgroundColor: item.cardBg }}
-            >
-              {/* Left accent vertical pill */}
-              <div
-                className="deadline-left-tag"
-                style={{ backgroundColor: item.badgeBg }}
-              >
-                <span>{item.subject}</span>
+          ) : (
+            <form onSubmit={addTask} className="form-grid">
+              <label className="field full">
+                Task name
+                <input required name="title" placeholder="What do you need to work on?" />
+              </label>
+              <label className="field">
+                Subject
+                <select name="subject">
+                  {subjects.map(s => <option key={s.name}>{s.name}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                Task type
+                <select name="type">
+                  <option>Assignment</option>
+                  <option>Revision</option>
+                  <option>Practice</option>
+                  <option>Project</option>
+                  <option>Reading</option>
+                </select>
+              </label>
+              <label className="field">
+                Deadline
+                <input name="deadline" type="date" />
+              </label>
+              <label className="field">
+                Priority
+                <select name="priority">
+                  <option>Medium</option>
+                  <option>High</option>
+                  <option>Low</option>
+                </select>
+              </label>
+              <label className="field full">
+                Estimated hours
+                <input name="hours" type="number" min="0.5" step="0.5" defaultValue="1" />
+              </label>
+              <div className="form-actions">
+                <button type="button" className="button button-quiet" onClick={() => setModal(null)}>Cancel</button>
+                <button className="button button-primary">Add task</button>
               </div>
+            </form>
+          )}
+        </Modal>
+      )}
 
-              {/* Deadline details */}
-              <div className="deadline-body">
-                <h4 className="deadline-card-title">{item.title}</h4>
-                <span className="deadline-due-date">{item.date}</span>
+      {toast && (
+        <div className="toast" role="status">
+          <CheckCircle2 size={18} />
+          {toast}
+          <button aria-label="Dismiss notification" onClick={() => setToast('')}>
+            <X size={15} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
-                {/* Progress bar */}
-                <div className="deadline-progress-row">
-                  <div
-                    className="deadline-track"
-                    style={{ backgroundColor: item.progressTrack }}
-                  >
-                    <div
-                      className="deadline-fill"
-                      style={{
-                        width: `${item.prepPercent}%`,
-                        backgroundColor: item.progressFill,
-                      }}
-                    />
+function PageHeading({
+  eyebrow,
+  title,
+  description,
+  action,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+  action?: React.ReactNode
+}) {
+  return (
+    <div className="page-heading">
+      <div>
+        <div className="eyebrow">{eyebrow}</div>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+      {action}
+    </div>
+  )
+}
+
+function Dashboard({
+  subjects,
+  tasks,
+  completed,
+  overall,
+  generating,
+  onGenerate,
+  onNavigate,
+  onComplete,
+}: {
+  subjects: Subject[]
+  tasks: Task[]
+  completed: number
+  overall: number
+  generating: boolean
+  onGenerate: () => void
+  onNavigate: (page: string) => void
+  onComplete: (id: number) => void
+}) {
+  const upcoming = tasks.filter(t => t.status !== 'Completed').slice(0, 3)
+  const stats = [
+    { icon: <Clock3 />, label: 'Study hours this week', value: '18.5h', detail: 'of 32h weekly goal', trend: '↑ 12%', tone: 'purple' },
+    { icon: <CheckCircle2 />, label: 'Tasks completed', value: `${completed + 12}`, detail: 'across all subjects', trend: '↑ 4 this week', tone: 'green' },
+    { icon: <CalendarDays />, label: 'Upcoming deadlines', value: `${tasks.filter(t => t.status !== 'Completed').length + 2}`, detail: 'next 7 days', trend: '2 urgent', tone: 'orange' },
+    { icon: <TrendingUp />, label: 'Overall progress', value: `${overall}%`, detail: 'semester completion', trend: '↑ 8%', tone: 'blue' },
+  ]
+
+  return (
+    <>
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow">FRIDAY, NOVEMBER 28, 2026</div>
+          <h1>Good evening, Rahul <span className="wave">✦</span></h1>
+          <p>A little progress each day adds up to big results.</p>
+        </div>
+        <button className="button button-primary generate-button" onClick={onGenerate} disabled={generating}>
+          {generating ? <span className="spinner" /> : <Sparkles size={17} />}
+          {generating ? 'Building your plan' : 'Generate schedule'}
+        </button>
+      </div>
+
+      <section className="stats-grid">
+        {stats.map(stat => (
+          <div className="stat-card" key={stat.label}>
+            <div className={`stat-icon ${stat.tone}`}>{stat.icon}</div>
+            <span className="stat-label">{stat.label}</span>
+            <div className="stat-number">{stat.value}</div>
+            <div className="stat-bottom">
+              <span>{stat.detail}</span>
+              <span className={`stat-trend ${stat.tone}`}>{stat.trend}</span>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <div className="dashboard-grid">
+        <section className="panel schedule-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Today&apos;s schedule</h2>
+              <p>Friday, November 28 <span className="today-chip">TODAY</span></p>
+            </div>
+            <button className="text-button" onClick={() => onNavigate('Timetable')}>
+              Full timetable <ChevronRight size={15} />
+            </button>
+          </div>
+          <div className="timeline">
+            {SESSIONS.map((session, i) => (
+              <div className={`timeline-row ${i === 0 ? 'now-row' : ''}`} key={session.title}>
+                <div className="time-label">{session.time}<span>{session.end}</span></div>
+                <div className="timeline-line"><i style={{ background: session.color }} /></div>
+                <div className="session-card" style={{ '--session-color': session.color } as React.CSSProperties}>
+                  <div className="session-icon">{session.icon}</div>
+                  <div className="session-copy">
+                    <strong>{session.title}</strong>
+                    <span>{session.note}</span>
                   </div>
-                  <span className="prep-label">
-                    Prep: {item.prepPercent}% Complete
-                  </span>
+                  <button className="session-check" aria-label={`Complete ${session.title}`} onClick={() => onComplete(i + 1)}>
+                    <Circle size={18} />
+                  </button>
                 </div>
               </div>
+            ))}
+          </div>
+          <div className="schedule-footer">
+            <Clock3 size={15} />
+            <span>Next up in <strong>25 minutes</strong></span>
+            <div className="focus-dots"><i /><i /><i /></div>
+          </div>
+        </section>
+
+        <section className="panel deadlines-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Upcoming deadlines</h2>
+              <p>Stay ahead of the curve</p>
             </div>
-          ))}
+            <button className="dots-button" aria-label="More deadline options"><MoreHorizontal size={19} /></button>
+          </div>
+          <div className="deadline-list">
+            {upcoming.map((task, i) => (
+              <div className="deadline-item" key={task.id}>
+                <div className={`deadline-icon deadline-${i}`}><CalendarDays size={17} /></div>
+                <div className="deadline-copy">
+                  <strong>{task.title}</strong>
+                  <span>{task.subject}</span>
+                </div>
+                <div className={`deadline-time ${i === 0 ? 'urgent-text' : ''}`}>
+                  {i === 0 ? 'Today' : task.deadline.split(',')[0]}
+                </div>
+              </div>
+            ))}
+          </div>
+          <button className="all-deadlines" onClick={() => onNavigate('Tasks')}>
+            View all tasks <ChevronRight size={15} />
+          </button>
+        </section>
+
+        <section className="panel chart-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Weekly study hours</h2>
+              <p>You&apos;re building a great rhythm</p>
+            </div>
+            <button className="period-select">This week <ChevronDown size={14} /></button>
+          </div>
+          <div className="chart-summary">
+            <strong>18.5 <small>hrs</small></strong>
+            <span className="positive-pill"><TrendingUp size={13} /> 12.4%</span>
+            <span className="chart-compare">vs. last week</span>
+          </div>
+          <div className="bar-chart" aria-label="Weekly study hours chart">
+            {WEEK_HOURS.map((value, i) => (
+              <div className="bar-group" key={i}>
+                <div className="bar-track">
+                  <div className={`bar ${i === 4 ? 'bar-current' : ''}`} style={{ height: `${(value / 5) * 100}%` }} />
+                </div>
+                <span>{DAY_LETTERS[i]}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="panel subject-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Your subjects</h2>
+              <p>Progress across this semester</p>
+            </div>
+            <button className="text-button" onClick={() => onNavigate('Subjects')}>
+              All subjects <ChevronRight size={15} />
+            </button>
+          </div>
+          <div className="subject-progress-list">
+            {subjects.slice(0, 4).map(s => (
+              <div className="subject-progress-row" key={s.name}>
+                <span className="subject-dot" style={{ background: s.color }} />
+                <span className="subject-name">{s.name}</span>
+                <div className="progress-track"><span style={{ width: `${s.progress}%`, background: s.color }} /></div>
+                <span className="progress-value">{s.progress}%</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <section className="quote-banner">
+        <div className="quote-mark">“</div>
+        <div>
+          <p>Success is the sum of small efforts, repeated day in and day out.</p>
+          <span>— Robert Collier</span>
+        </div>
+        <div className="quote-art">
+          <div className="quote-orbit orbit-one" />
+          <div className="quote-orbit orbit-two" />
+          <div className="quote-spark">✦</div>
+          <div className="quote-book"><BookOpen size={23} /></div>
+        </div>
+      </section>
+    </>
+  )
+}
+
+function Subjects({ subjects, onAdd }: { subjects: Subject[]; onAdd: () => void }) {
+  const totalHours = subjects.reduce((sum, s) => sum + s.target, 0)
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="YOUR LEARNING"
+        title="Your subjects"
+        description="Every subject, one clear path forward."
+        action={<button className="button button-primary" onClick={onAdd}><Plus size={17} /> Add subject</button>}
+      />
+
+      <div className="subject-card-grid">
+        {subjects.map((s, i) => (
+          <article className="subject-card" key={s.name}>
+            <div className="subject-card-top">
+              <div className="subject-emblem" style={{ background: `${s.color}16`, color: s.color }}>
+                <BookOpen size={21} />
+              </div>
+              <button className="dots-button" aria-label={`Options for ${s.name}`}><MoreHorizontal size={19} /></button>
+            </div>
+            <h2>{s.name}</h2>
+            <div className="subject-meta">
+              <span className="difficulty-dot" style={{ background: s.color }} />
+              {s.difficulty}
+              <span className="meta-separator">·</span>
+              <span>{s.target} hrs / week</span>
+            </div>
+            <div className="subject-card-progress">
+              <div><span>Course progress</span><strong>{s.progress}%</strong></div>
+              <div className="progress-track"><span style={{ width: `${s.progress}%`, background: s.color }} /></div>
+            </div>
+            <div className="subject-exam">
+              <CalendarDays size={15} />
+              <span>Next exam</span>
+              <strong>{s.exam}</strong>
+            </div>
+            <div className="subject-card-footer">
+              <span className="subject-card-label" style={{ color: s.color, background: `${s.color}14` }}>
+                {i === 0 ? 'In focus' : 'On track'}
+              </span>
+              <button className="text-button">View details <ChevronRight size={14} /></button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div className="subject-tip">
+        <Sparkles size={18} />
+        <div>
+          <strong>Small steps make a big difference</strong>
+          <span>You&apos;re studying {totalHours} hours a week across {subjects.length} subjects. Keep your goals balanced!</span>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Tasks({
+  tasks,
+  subjects,
+  filter,
+  setFilter,
+  query,
+  setQuery,
+  onAdd,
+  onComplete,
+}: {
+  tasks: Task[]
+  subjects: Subject[]
+  filter: string
+  setFilter: (f: string) => void
+  query: string
+  setQuery: (q: string) => void
+  onAdd: () => void
+  onComplete: (id: number) => void
+}) {
+  const filters = ['All', 'Pending', 'In Progress', 'Completed', 'High Priority']
+  const highPriorityCount = tasks.filter(t => t.priority === 'High' && t.status !== 'Completed').length
+  const completedCount = tasks.filter(t => t.status === 'Completed').length
+  const colorOf = (name: string) => subjects.find(s => s.name === name)?.color ?? '#7467f0'
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="STAY ON TRACK"
+        title="Tasks & assignments"
+        description="One focused task at a time. You've got this."
+        action={<button className="button button-primary" onClick={onAdd}><Plus size={17} /> Add task</button>}
+      />
+
+      <div className="task-summary-row">
+        <div className="task-mini-stat">
+          <span className="mini-stat-icon purple"><CheckCircle2 size={17} /></span>
+          <span><strong>{tasks.length} tasks</strong><small>across your subjects</small></span>
+        </div>
+        <div className="task-mini-stat">
+          <span className="mini-stat-icon orange"><Flame size={17} /></span>
+          <span><strong>{highPriorityCount} high priority</strong><small>need your attention</small></span>
+        </div>
+        <div className="task-mini-stat">
+          <span className="mini-stat-icon green"><Clock3 size={17} /></span>
+          <span><strong>{completedCount} completed</strong><small>great work so far</small></span>
         </div>
       </div>
 
-      {/* Bottom Navigation Bar */}
-      <BottomNavigationBar active="calendar" onHome={onNavHome} onAdd={onNavAdd} />
-    </div>
+      <section className="panel task-table-panel">
+        <div className="task-toolbar">
+          <div className="filter-tabs">
+            {filters.map(f => (
+              <button key={f} className={filter === f ? 'selected' : ''} onClick={() => setFilter(f)}>
+                {f}{f === 'All' && <span>{tasks.length}</span>}
+              </button>
+            ))}
+          </div>
+          <label className="table-search">
+            <Search size={15} />
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search tasks" />
+          </label>
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Task</th>
+                <th>Subject</th>
+                <th>Type</th>
+                <th>Deadline</th>
+                <th>Priority</th>
+                <th>Est. hours</th>
+                <th>Status</th>
+                <th aria-label="Action" />
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map(task => {
+                const done = task.status === 'Completed'
+                return (
+                  <tr key={task.id} className={done ? 'row-complete' : ''}>
+                    <td>
+                      <button
+                        className={`task-check ${done ? 'checked' : ''}`}
+                        onClick={() => onComplete(task.id)}
+                        aria-label={`${done ? 'Mark incomplete' : 'Complete'} ${task.title}`}
+                      >
+                        {done ? <Check size={13} /> : <Circle size={17} />}
+                      </button>
+                      <strong>{task.title}</strong>
+                    </td>
+                    <td><span className="table-subject"><i style={{ background: colorOf(task.subject) }} />{task.subject}</span></td>
+                    <td>{task.type}</td>
+                    <td className="deadline-cell">{task.deadline}</td>
+                    <td><span className={`priority priority-${task.priority.toLowerCase()}`}><i />{task.priority}</span></td>
+                    <td>{task.hours}h</td>
+                    <td><span className={`status status-${task.status.toLowerCase().replace(' ', '-')}`}>{task.status}</span></td>
+                    <td><button className="dots-button" aria-label={`More options for ${task.title}`}><MoreHorizontal size={18} /></button></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+
+          {tasks.length === 0 && (
+            <div className="empty-state">
+              <div className="empty-icon"><CheckCircle2 size={24} /></div>
+              <strong>All clear for now</strong>
+              <p>No tasks match this view. Add a task or try another filter.</p>
+            </div>
+          )}
+        </div>
+
+        <div className="table-footer">
+          <span>Showing <strong>{tasks.length}</strong> tasks</span>
+          <span>Last updated just now</span>
+        </div>
+      </section>
+    </>
   )
 }
 
-/* =====================================================================
-   BOTTOM NAVIGATION BAR (Exact 5 Icons & Placement)
-   ===================================================================== */
-function BottomNavigationBar({
-  active,
-  onCalendar,
-  onHome,
-  onAdd,
+function Timetable({
+  week,
+  setWeek,
+  onGenerate,
+  generating,
 }: {
-  active: 'calendar' | 'home' | 'add' | 'messages' | 'profile'
-  onCalendar?: () => void
-  onHome?: () => void
-  onAdd?: () => void
+  week: number
+  setWeek: (n: number) => void
+  onGenerate: () => void
+  generating: boolean
 }) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  const timeSlots = ['8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM', '10 PM']
+  const schedule = [
+    { day: 0, start: 1, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
+    { day: 0, start: 5, span: 2, title: 'Math Problems', color: '#3b82f6', pale: '#eff6ff' },
+    { day: 1, start: 2, span: 2, title: 'DBMS Revision', color: '#0d9488', pale: '#f0fdfa' },
+    { day: 1, start: 6, span: 2, title: 'Web Project', color: '#ec4899', pale: '#fdf2f8' },
+    { day: 2, start: 1, span: 2, title: 'OS Notes', color: '#f59e0b', pale: '#fffbeb' },
+    { day: 2, start: 4, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
+    { day: 3, start: 2, span: 2, title: 'Math Problems', color: '#3b82f6', pale: '#eff6ff' },
+    { day: 3, start: 5, span: 2, title: 'DBMS Revision', color: '#0d9488', pale: '#f0fdfa' },
+    { day: 4, start: 1, span: 2, title: 'Web Project', color: '#ec4899', pale: '#fdf2f8' },
+    { day: 4, start: 4, span: 2, title: 'OS Notes', color: '#f59e0b', pale: '#fffbeb' },
+    { day: 5, start: 2, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
+    { day: 6, start: 5, span: 2, title: 'Weekly Review', color: '#64748b', pale: '#f1f5f9' },
+  ]
+
   return (
-    <nav className="bottom-nav-bar" aria-label="Main Navigation">
-      {/* 1. Calendar */}
-      <button
-        className={`nav-tab-btn ${active === 'calendar' ? 'active' : ''}`}
-        onClick={onCalendar}
-        aria-label="Schedule"
-      >
-        <CalendarDays size={20} strokeWidth={2} />
-      </button>
+    <>
+      <PageHeading
+        eyebrow="MAKE TIME FOR WHAT MATTERS"
+        title="Your timetable"
+        description="A balanced week, built around your goals."
+        action={
+          <button className="button button-primary" onClick={onGenerate} disabled={generating}>
+            {generating ? <span className="spinner" /> : <Sparkles size={17} />}
+            {generating ? 'Generating...' : 'Generate schedule'}
+          </button>
+        }
+      />
 
-      {/* 2. Home */}
-      <button
-        className={`nav-tab-btn ${active === 'home' ? 'active' : ''}`}
-        onClick={onHome}
-        aria-label="Home"
-      >
-        <Home size={20} strokeWidth={2} />
-      </button>
+      <section className="panel timetable-panel">
+        <div className="timetable-toolbar">
+          <div className="week-nav">
+            <button className="icon-button" onClick={() => setWeek(week - 1)} aria-label="Previous week"><ChevronLeft size={18} /></button>
+            <strong>{week === 0 ? 'Nov 24 – 30, 2026' : `Week ${week > 0 ? '+' : ''}${week} · Nov 24, 2026`}</strong>
+            <button className="icon-button" onClick={() => setWeek(week + 1)} aria-label="Next week"><ChevronRight size={18} /></button>
+            <button className="button button-quiet today-button" onClick={() => setWeek(0)}>Today</button>
+          </div>
+          <div className="timetable-caption"><span className="live-dot" /> Your plan at a glance</div>
+        </div>
 
-      {/* 3. Center Add (+) */}
-      <button className="nav-add-btn" onClick={onAdd} aria-label="Add Task">
-        <Plus size={22} strokeWidth={2.5} />
-      </button>
+        <div className="timetable-scroll">
+          <div className="timetable-grid">
+            <div className="time-header">GMT-5</div>
+            {days.map((day, i) => (
+              <div className={`day-header ${i === 4 && week === 0 ? 'day-today' : ''}`} key={day}>
+                <span>{day}</span>
+                <strong>{24 + i}</strong>
+              </div>
+            ))}
 
-      {/* 4. Messages */}
-      <button className="nav-tab-btn" aria-label="Messages">
-        <MessageSquare size={20} strokeWidth={2} />
-      </button>
+            {timeSlots.map((time, row) => (
+              <div className="time-row" key={time}>
+                <div className="time-slot">{time}</div>
+                {days.map((day, col) => (
+                  <div className="timetable-cell" key={`${time}-${day}`}>
+                    <span className="cell-rule" />
+                    {schedule
+                      .filter(b => b.day === col && b.start === row)
+                      .map(b => (
+                        <button
+                          className="study-block"
+                          key={`${b.title}-${b.day}`}
+                          style={{ '--block-color': b.color, '--block-pale': b.pale, '--block-span': b.span } as React.CSSProperties}
+                        >
+                          <strong>{b.title}</strong>
+                          <span>{time} · 90 min</span>
+                        </button>
+                      ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
 
-      {/* 5. Profile */}
-      <button className="nav-tab-btn" aria-label="Profile">
-        <User size={20} strokeWidth={2} />
-      </button>
-    </nav>
+        <div className="timetable-legend">
+          <strong>Subjects</strong>
+          {DEFAULT_SUBJECTS.map(s => (
+            <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>
+          ))}
+        </div>
+      </section>
+
+      <div className="timetable-note">
+        <Zap size={17} />
+        <span><strong>Make room for breaks.</strong> Your schedule includes focused sessions with time to reset between subjects.</span>
+      </div>
+    </>
   )
 }
 
-/* =====================================================================
-   VECTOR ILLUSTRATIONS MATCHING THE ATTACHED SCREENSHOT
-   ===================================================================== */
+function Progress({
+  subjects,
+  tasks,
+  overall,
+  completed,
+}: {
+  subjects: Subject[]
+  tasks: Task[]
+  overall: number
+  completed: number
+}) {
+  const achievements = [
+    { icon: <Zap size={18} />, tone: 'badge-purple', title: 'First task completed', note: "You're off to a great start" },
+    { icon: <Flame size={18} />, tone: 'badge-orange', title: '5 hour study streak', note: 'Focused and consistent' },
+    { icon: <GraduationCap size={18} />, tone: 'badge-green', title: 'Exam ready', note: "Prepared for what's next" },
+  ]
 
-// 1. Welcome Screen Students & Giant Books Illustration
-function StudentStudyIllustration() {
   return (
-    <svg
-      viewBox="0 0 320 280"
-      className="study-students-svg"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      {/* Giant standing books on right */}
-      <rect x="235" y="70" width="18" height="150" rx="3" fill="#facc15" />
-      <rect x="238" y="75" width="12" height="140" rx="2" fill="#eab308" />
-      <rect x="253" y="60" width="18" height="160" rx="3" fill="#93c5fd" />
-      <rect x="256" y="65" width="12" height="150" rx="2" fill="#60a5fa" />
-      <rect x="271" y="90" width="16" height="130" rx="3" fill="#818cf8" />
+    <>
+      <PageHeading
+        eyebrow="YOUR MOMENTUM"
+        title="Progress & wins"
+        description="Look how far you've come. Keep that energy going."
+      />
 
-      {/* Bottom stacked books */}
-      <rect x="35" y="195" width="170" height="24" rx="4" fill="#3b82f6" />
-      <rect x="40" y="190" width="160" height="7" rx="1" fill="#f8fafc" />
-      <rect x="45" y="170" width="150" height="22" rx="4" fill="#e2e8f0" />
-      <rect x="50" y="165" width="140" height="6" rx="1" fill="#ffffff" />
-      <rect x="55" y="150" width="130" height="16" rx="3" fill="#93c5fd" />
+      <div className="progress-overview">
+        <section className="panel overall-card">
+          <div className="panel-heading">
+            <div><h2>Semester progress</h2><p>You&apos;re making steady progress</p></div>
+            <span className="positive-pill"><TrendingUp size={13} /> +8.2%</span>
+          </div>
+          <div className="overall-content">
+            <div className="progress-ring" style={{ '--progress': `${overall}%` } as React.CSSProperties}>
+              <div><strong>{overall}%</strong><span>complete</span></div>
+            </div>
+            <div className="overall-details">
+              <span className="eyebrow">YOUR CURRENT PACE</span>
+              <h3>Looking good, Rahul.</h3>
+              <p>At this pace, you&apos;re on track to reach your semester goals.</p>
+              <div className="detail-line">
+                <span><i className="detail-dot indigo" />Study hours completed</span>
+                <strong>18.5 <small>/ 32 hrs</small></strong>
+              </div>
+              <div className="detail-line">
+                <span><i className="detail-dot green-dot" />Tasks completed</span>
+                <strong>{completed + 12} <small>/ {tasks.length + 15}</small></strong>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      {/* Speech bubble */}
-      <rect x="50" y="85" width="22" height="16" rx="3" fill="#facc15" />
-      <polygon points="58,101 62,106 65,101" fill="#facc15" />
-      <circle cx="56" cy="93" r="1.5" fill="#ffffff" />
-      <circle cx="61" cy="93" r="1.5" fill="#ffffff" />
-      <circle cx="66" cy="93" r="1.5" fill="#ffffff" />
+        <section className="streak-card">
+          <div className="streak-icon"><Flame size={23} /></div>
+          <span className="eyebrow">KEEP THE MOMENTUM</span>
+          <strong>7 day streak</strong>
+          <p>You&apos;ve studied every day this week. Amazing consistency!</p>
+          <div className="streak-days">
+            {DAY_LETTERS.map((day, i) => (
+              <div key={`${day}-${i}`} className={i < 5 ? 'streak-done' : ''}>
+                <span>{day}</span>
+                <i>{i < 5 ? <Check size={12} /> : <Circle size={12} />}</i>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
 
-      {/* Student 1: sitting on books on left */}
-      {/* Head & hair */}
-      <circle cx="85" cy="100" r="8" fill="#1e293b" />
-      <circle cx="87" cy="101" r="6" fill="#fbcfe8" />
-      {/* Hoodie body */}
-      <path d="M78 114 c0 -6 16 -6 16 0 l-2 24 l-12 0 z" fill="#ef4444" />
-      {/* Arms holding phone */}
-      <path d="M80 120 l-10 12 l8 4" stroke="#ef4444" strokeWidth="4" strokeLinecap="round" />
-      <rect x="74" y="132" width="6" height="10" rx="1" fill="#1e293b" />
-      {/* Legs dangling */}
-      <path d="M80 138 l-16 16 l12 2" stroke="#1e3a8a" strokeWidth="6" strokeLinecap="round" />
-      <circle cx="76" cy="156" r="3" fill="#ffffff" />
+      <div className="progress-lower">
+        <section className="panel">
+          <div className="panel-heading">
+            <div><h2>Subject mastery</h2><p>How each course is coming along</p></div>
+          </div>
+          <div className="mastery-list">
+            {subjects.map(s => (
+              <div className="mastery-row" key={s.name}>
+                <div className="mastery-title">
+                  <span className="subject-dot" style={{ background: s.color }} />
+                  <strong>{s.name}</strong>
+                  <span>{s.progress}%</span>
+                </div>
+                <div className="progress-track"><span style={{ width: `${s.progress}%`, background: s.color }} /></div>
+                <div className="mastery-hint">
+                  {s.progress > 75 ? 'Excellent progress' : s.progress > 55 ? 'Steady progress' : 'Room to grow'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      {/* Student 2: Girl sitting in middle studying tablet */}
-      {/* Hair ponytail */}
-      <circle cx="125" cy="136" r="7" fill="#ea580c" />
-      <path d="M119 138 c-4 4 -6 10 -4 14" stroke="#ea580c" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="127" cy="137" r="5" fill="#fde68a" />
-      {/* Torso */}
-      <path d="M120 148 c0 -4 14 -4 14 0 l-2 20 l-10 0 z" fill="#1e293b" />
-      {/* Arms holding tablet */}
-      <path d="M122 152 l8 8 l8 -4" stroke="#1e293b" strokeWidth="3" strokeLinecap="round" />
-      <rect x="135" y="156" width="10" height="7" rx="1" fill="#93c5fd" />
-      {/* Legs */}
-      <path d="M122 168 l16 10 l12 -2" stroke="#4338ca" strokeWidth="5" strokeLinecap="round" />
-
-      {/* Student 3: Standing on right with laptop */}
-      {/* Head */}
-      <circle cx="198" cy="88" r="8" fill="#1e293b" />
-      <circle cx="196" cy="89" r="6" fill="#fde68a" />
-      {/* Torso blue shirt */}
-      <path d="M190 102 c0 -6 16 -6 16 0 l-1 38 l-14 0 z" fill="#3b82f6" />
-      {/* Arms holding laptop */}
-      <path d="M192 108 l14 12 l6 -6" stroke="#3b82f6" strokeWidth="4" strokeLinecap="round" />
-      <rect x="204" y="112" width="16" height="10" rx="1.5" fill="#e2e8f0" stroke="#cbd5e1" />
-      <rect x="207" y="114" width="10" height="6" fill="#60a5fa" />
-      {/* Legs standing casually */}
-      <path d="M192 140 l2 45 l-2 30" stroke="#6366f1" strokeWidth="6" strokeLinecap="round" />
-      <path d="M204 140 l5 35 l8 40" stroke="#6366f1" strokeWidth="6" strokeLinecap="round" />
-      {/* Shoes */}
-      <rect x="188" y="215" width="8" height="4" rx="1" fill="#1e293b" />
-      <rect x="215" y="215" width="8" height="4" rx="1" fill="#1e293b" />
-    </svg>
+        <section className="panel achievements-panel">
+          <div className="panel-heading">
+            <div><h2>Your achievements</h2><p>Little milestones, big motivation</p></div>
+            <span className="achievement-count">3 earned</span>
+          </div>
+          <div className="achievement-list">
+            {achievements.map(item => (
+              <div className="achievement-item" key={item.title}>
+                <div className={`achievement-badge ${item.tone}`}>{item.icon}</div>
+                <div><strong>{item.title}</strong><span>{item.note}</span></div>
+                <CheckCircle2 size={17} className="earned-check" />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </>
   )
 }
 
-// 2. Home Screen Promo Card Book Stack Illustration
-function BookStackIllustration() {
+function SettingsPage({
+  prefs,
+  onUpdate,
+  onReset,
+}: {
+  prefs: Prefs
+  onUpdate: <K extends keyof Prefs>(key: K, value: Prefs[K]) => void
+  onReset: () => void
+}) {
+  const selectFields = [
+    { key: 'studyDuration' as const, label: 'Preferred study duration', hint: 'Length of each focused study session', options: [25, 50, 60, 90], unit: 'minutes' },
+    { key: 'breakDuration' as const, label: 'Break duration', hint: 'Time to recharge between sessions', options: [5, 10, 15, 20], unit: 'minutes' },
+    { key: 'dailyTarget' as const, label: 'Daily study target', hint: 'How many hours you aim for each day', options: [2, 3, 4, 5, 6], unit: 'hours' },
+  ]
+
   return (
-    <svg
-      viewBox="0 0 110 95"
-      className="book-stack-svg"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      {/* Background shadow & soft glow */}
-      <ellipse cx="52" cy="86" rx="42" ry="5" fill="#93c5fd" opacity="0.4" />
+    <>
+      <PageHeading eyebrow="MAKE IT YOURS" title="Settings" description="A study space that works the way you do." />
 
-      {/* Book 1 (Bottom, Coral/Red) */}
-      <rect x="18" y="70" width="70" height="12" rx="2" fill="#fb7185" />
-      <rect x="22" y="72" width="62" height="8" rx="1" fill="#ffffff" />
-      <rect x="16" y="69" width="7" height="14" rx="2" fill="#f43f5e" />
+      <div className="settings-layout">
+        <div className="settings-main">
+          <section className="panel profile-settings">
+            <div className="panel-heading">
+              <div><h2>Your profile</h2><p>Your personal study space</p></div>
+              <button className="button button-quiet small-button">Edit profile</button>
+            </div>
+            <div className="profile-info">
+              <div className="profile-avatar">R</div>
+              <div>
+                <h3>Rahul Sharma</h3>
+                <span>rahul.student@example.com</span>
+                <div className="course-pill"><GraduationCap size={14} />B.Sc. Computer Science · Year 3</div>
+              </div>
+            </div>
+          </section>
 
-      {/* Book 2 (Green / Teal) */}
-      <rect x="24" y="56" width="64" height="12" rx="2" fill="#2dd4bf" />
-      <rect x="28" y="58" width="56" height="8" rx="1" fill="#ffffff" />
-      <rect x="22" y="55" width="7" height="14" rx="2" fill="#0f766e" />
-      {/* Ribbon */}
-      <path d="M68 64 l3 10 l-4 -3 l-4 3 l3 -10" fill="#f59e0b" />
+          <section className="panel preferences-panel">
+            <div className="panel-heading">
+              <div><h2>Study preferences</h2><p>Set a rhythm that feels right for you</p></div>
+            </div>
+            {selectFields.map(field => (
+              <div className="preference-row" key={field.key}>
+                <div><strong>{field.label}</strong><span>{field.hint}</span></div>
+                <label className="select-wrap">
+                  <select value={prefs[field.key]} onChange={e => onUpdate(field.key, Number(e.target.value))}>
+                    {field.options.map(n => <option key={n} value={n}>{n} {field.unit}</option>)}
+                  </select>
+                  <ChevronDown size={14} />
+                </label>
+              </div>
+            ))}
+          </section>
 
-      {/* Book 3 (Yellow / Amber) */}
-      <rect x="26" y="42" width="58" height="12" rx="2" fill="#fbbf24" />
-      <rect x="30" y="44" width="50" height="8" rx="1" fill="#ffffff" />
-      <rect x="24" y="41" width="7" height="14" rx="2" fill="#d97706" />
+          <section className="panel appearance-panel">
+            <div className="panel-heading">
+              <div><h2>Appearance</h2><p>Choose a look that feels comfortable</p></div>
+            </div>
+            <div className="preference-row">
+              <div><strong>Dark mode</strong><span>Give your eyes a break in low light</span></div>
+              <button
+                className={`toggle ${prefs.dark ? 'toggle-on' : ''}`}
+                role="switch"
+                aria-checked={prefs.dark}
+                aria-label="Toggle dark mode"
+                onClick={() => onUpdate('dark', !prefs.dark)}
+              >
+                <i />
+              </button>
+            </div>
+          </section>
 
-      {/* Book 4 (Top, Navy Blue) */}
-      <rect x="28" y="28" width="52" height="12" rx="2" fill="#60a5fa" />
-      <rect x="32" y="30" width="44" height="8" rx="1" fill="#ffffff" />
-      <rect x="26" y="27" width="7" height="14" rx="2" fill="#2563eb" />
-      {/* Ribbon bookmark */}
-      <path d="M42 36 l2 12 l-3 -2 l-3 2 l2 -12" fill="#ef4444" />
+          <section className="panel danger-panel">
+            <div>
+              <h2>Reset demo data</h2>
+              <p>Restore your subjects and tasks to their original sample data.</p>
+            </div>
+            <button className="button button-danger" onClick={onReset}>Reset demo data</button>
+          </section>
+        </div>
 
-      {/* Mini potted succulent plant on the side */}
-      <path d="M85 74 l2 12 l8 0 l2 -12 z" fill="#f97316" />
-      <circle cx="89" cy="71" r="3" fill="#22c55e" />
-      <circle cx="93" cy="71" r="3" fill="#16a34a" />
-      <circle cx="91" cy="67" r="3" fill="#4ade80" />
-    </svg>
+        <aside className="settings-aside">
+          <div className="settings-tip">
+            <div className="tip-spark"><Sparkles size={18} /></div>
+            <h3>Make it yours</h3>
+            <p>Your preferences are saved automatically, so your study space is always ready when you are.</p>
+            <div className="tip-foot"><CheckCircle2 size={15} />Saved on this device</div>
+          </div>
+          <div className="version-card">
+            <div className="brand-mark small-mark"><Command size={14} /></div>
+            <div><strong>StudyFlow</strong><span>Student edition · v1.0</span></div>
+          </div>
+        </aside>
+      </div>
+    </>
+  )
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="modal-overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div className="modal-heading">
+          <div>
+            <span className="eyebrow">STUDYFLOW PLANNER</span>
+            <h2 id="modal-title">{title}</h2>
+          </div>
+          <button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={19} /></button>
+        </div>
+        {children}
+      </section>
+    </div>
   )
 }
