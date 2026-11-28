@@ -29,8 +29,6 @@ import {
 export default function StudyTrackLandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeTimerMode, setActiveTimerMode] = useState<'pomodoro' | 'open'>('pomodoro')
-  const [activePlanTab, setActivePlanTab] = useState<'all' | 'classes' | 'study'>('all')
-
   return (
     <div className="studytrack-site">
       {/* 1. NAVIGATION BAR */}
@@ -46,7 +44,6 @@ export default function StudyTrackLandingPage() {
           </a>
 
           <nav className="st-nav-links">
-            <a href="#planner-preview">Planner Preview</a>
             <a href="#features">Features</a>
             <a href="#semester-journey">Semester Journey</a>
             <a href="#pricing">Pricing</a>
@@ -73,9 +70,6 @@ export default function StudyTrackLandingPage() {
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
           <div className="st-mobile-menu">
-            <a href="#planner-preview" onClick={() => setMobileMenuOpen(false)}>
-              Planner Preview
-            </a>
             <a href="#features" onClick={() => setMobileMenuOpen(false)}>
               Features
             </a>
@@ -119,9 +113,9 @@ export default function StudyTrackLandingPage() {
               <span>Start Planning for Free</span>
               <ArrowRight size={17} />
             </a>
-            <a href="#planner-preview" className="st-btn-outline st-btn-lg">
+            <a href="#semester-journey" className="st-btn-outline st-btn-lg">
               <Play size={15} fill="currentColor" />
-              <span>Explore Weekly Planner</span>
+              <span>Explore Features</span>
             </a>
           </div>
 
@@ -139,355 +133,6 @@ export default function StudyTrackLandingPage() {
             <div className="trust-item">
               <CheckCircle2 size={16} className="text-emerald" />
               <span>No credit card required</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. PLANNER PREVIEW SECTION (Centerpiece Interactive Mockup) */}
-      <section id="planner-preview" className="st-planner-section">
-        <div className="st-container">
-          <div className="st-section-header">
-            <span className="st-section-tag">Interactive Planner</span>
-            <h2 className="st-section-title">Your whole semester at a glance.</h2>
-            <p className="st-section-sub">
-              Drag classes into place, block out deep study sessions, and watch your weekly hours
-              tally up automatically.
-            </p>
-          </div>
-
-          {/* Large Desktop Planner Frame */}
-          <div className="st-planner-frame">
-
-            {/* App Internal Toolbar */}
-            <div className="st-planner-toolbar">
-              <div className="planner-dates-nav">
-                <button className="nav-arrow-btn">‹</button>
-                <strong>Nov 24 – Nov 30, 2026</strong>
-                <button className="nav-arrow-btn">›</button>
-                <span className="today-badge">Today is Fri 28</span>
-              </div>
-
-              <div className="planner-filter-pills">
-                <button
-                  className={`filter-btn ${activePlanTab === 'all' ? 'active' : ''}`}
-                  onClick={() => setActivePlanTab('all')}
-                >
-                  All (18 blocks)
-                </button>
-                <button
-                  className={`filter-btn ${activePlanTab === 'classes' ? 'active' : ''}`}
-                  onClick={() => setActivePlanTab('classes')}
-                >
-                  Lectures & Labs
-                </button>
-                <button
-                  className={`filter-btn ${activePlanTab === 'study' ? 'active' : ''}`}
-                  onClick={() => setActivePlanTab('study')}
-                >
-                  Deep Focus
-                </button>
-              </div>
-
-              <button className="st-btn-small-primary">+ Log Study Session</button>
-            </div>
-
-            {/* Floating Top Stat Cards Row */}
-            <div className="st-stat-cards-row">
-              {/* Stat 1: Focus Time */}
-              <div className="st-stat-card">
-                <div className="stat-card-head">
-                  <span className="stat-icon-wrap indigo">
-                    <Clock3 size={17} />
-                  </span>
-                  <span className="stat-label">Today's Focus</span>
-                </div>
-                <div className="stat-number">3h 45m</div>
-                <div className="stat-foot positive">
-                  <span>+45m vs yesterday</span>
-                  <span className="pomo-pill">Pomodoro</span>
-                </div>
-              </div>
-
-              {/* Stat 2: Streak */}
-              <div className="st-stat-card">
-                <div className="stat-card-head">
-                  <span className="stat-icon-wrap amber">
-                    <Flame size={17} />
-                  </span>
-                  <span className="stat-label">Study Streak</span>
-                </div>
-                <div className="stat-number">14 Days 🔥</div>
-                <div className="stat-week-days">
-                  <span className="day-checked">M</span>
-                  <span className="day-checked">T</span>
-                  <span className="day-checked">W</span>
-                  <span className="day-checked">T</span>
-                  <span className="day-checked current">F</span>
-                  <span>S</span>
-                  <span>S</span>
-                </div>
-              </div>
-
-              {/* Stat 3: Weekly Goal */}
-              <div className="st-stat-card">
-                <div className="stat-card-head">
-                  <span className="stat-icon-wrap emerald">
-                    <Target size={17} />
-                  </span>
-                  <span className="stat-label">Weekly Target</span>
-                </div>
-                <div className="stat-number">
-                  24.5 <small>/ 30 hrs</small>
-                </div>
-                <div className="stat-progress-bar">
-                  <div className="progress-fill" style={{ width: '82%' }} />
-                </div>
-              </div>
-
-              {/* Stat 4: Study Friends Online */}
-              <div className="st-stat-card">
-                <div className="stat-card-head">
-                  <span className="stat-icon-wrap blue">
-                    <Users size={17} />
-                  </span>
-                  <span className="stat-label">Friends Studying</span>
-                </div>
-                <div className="friends-avatars-list">
-                  <div className="friend-item">
-                    <div className="friend-avatar a1">A</div>
-                    <div>
-                      <strong>Alex M.</strong>
-                      <small>Algorithms (52m)</small>
-                    </div>
-                  </div>
-                  <div className="friend-item">
-                    <div className="friend-avatar a2">M</div>
-                    <div>
-                      <strong>Maya K.</strong>
-                      <small>Organic Chem (25m)</small>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Weekly Calendar Mockup Grid */}
-            <div className="st-calendar-scroll-wrap">
-              <div className="st-calendar-grid">
-                {/* Column Headers */}
-                <div className="grid-time-header">Time</div>
-                <div className="grid-day-header">
-                  <span>Mon</span> <strong>24</strong>
-                </div>
-                <div className="grid-day-header">
-                  <span>Tue</span> <strong>25</strong>
-                </div>
-                <div className="grid-day-header">
-                  <span>Wed</span> <strong>26</strong>
-                </div>
-                <div className="grid-day-header">
-                  <span>Thu</span> <strong>27</strong>
-                </div>
-                <div className="grid-day-header is-today">
-                  <span>Fri</span> <strong>28</strong> <span className="today-chip">TODAY</span>
-                </div>
-                <div className="grid-day-header weekend">
-                  <span>Sat</span> <strong>29</strong>
-                </div>
-                <div className="grid-day-header weekend">
-                  <span>Sun</span> <strong>30</strong>
-                </div>
-
-                {/* 09:00 Row */}
-                <div className="grid-time-slot">09:00</div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-indigo">
-                      <strong>CS 301 · Algorithms</strong>
-                      <span>Hall B · 90 min</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-purple">
-                      <strong>DSA Practice Problems</strong>
-                      <span>LeetCode trees · 2h</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-indigo">
-                      <strong>CS 301 · Algorithms</strong>
-                      <span>Hall B · 90 min</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-purple">
-                      <strong>Math Problem Set 4</strong>
-                      <span>Calculus III · 90m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell current-day-cell">
-                  <div className="current-time-line" />
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-indigo active-now">
-                      <span className="live-pill">IN PROGRESS</span>
-                      <strong>CS 301 · Algorithms Lab</strong>
-                      <span>Comp Lab 4 · 90 min</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-amber">
-                      <strong>Weekend Review</strong>
-                      <span>Flashcards · 60m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell empty-cell" />
-
-                {/* 11:30 Row */}
-                <div className="grid-time-slot">11:30</div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-emerald">
-                      <strong>Database Systems</strong>
-                      <span>Auditorium A · 60m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-amber">
-                      <strong>Operating Systems</strong>
-                      <span>Lecture 14 · 60m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-emerald">
-                      <strong>Database Systems</strong>
-                      <span>Auditorium A · 60m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-amber">
-                      <strong>Operating Systems</strong>
-                      <span>Lecture 15 · 60m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell current-day-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-emerald">
-                      <strong>SQL & Normalization</strong>
-                      <span>Assignment 2 · 2h</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell empty-cell" />
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-cyan">
-                      <strong>Weekly Pacing Prep</strong>
-                      <span>Plan next week · 45m</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* 14:00 Row */}
-                <div className="grid-time-slot">14:00</div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-rose">
-                      <strong>Web Dev Sprint</strong>
-                      <span>Project sprint · 2h</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-cyan">
-                      <strong>Statistics & Probability</strong>
-                      <span>Seminar room · 90m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-purple">
-                      <strong>Deep Focus: OS Memory</strong>
-                      <span>Virtual memory · 90m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'study' && (
-                    <div className="calendar-block class-cyan">
-                      <strong>Statistics & Probability</strong>
-                      <span>Seminar room · 90m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell current-day-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-rose">
-                      <strong>Web Dev Sprint</strong>
-                      <span>Frontend auth · 90m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-emerald">
-                      <strong>Past Paper Practice</strong>
-                      <span>Midterm test · 2h</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell empty-cell" />
-
-                {/* 17:00 Row */}
-                <div className="grid-time-slot">17:00</div>
-                <div className="grid-cell empty-cell" />
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-blue">
-                      <strong>Study Group: Maya & Alex</strong>
-                      <span>Discord room · 90m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell empty-cell" />
-                <div className="grid-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-blue">
-                      <strong>Library Session: Alex</strong>
-                      <span>Campus library · 2h</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell current-day-cell">
-                  {activePlanTab !== 'classes' && (
-                    <div className="calendar-block focus-amber">
-                      <strong>Weekly Recap & Log</strong>
-                      <span>Wrap up week · 45m</span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid-cell empty-cell" />
-                <div className="grid-cell empty-cell" />
-              </div>
             </div>
           </div>
         </div>
@@ -847,8 +492,8 @@ export default function StudyTrackLandingPage() {
                 <span>Sign Up for Free</span>
                 <ArrowRight size={17} />
               </a>
-              <a href="#planner-preview" className="st-btn-ghost-dark st-btn-lg">
-                View Sample Timetable
+              <a href="#semester-journey" className="st-btn-ghost-dark st-btn-lg">
+                Explore Semester Features
               </a>
             </div>
 
@@ -886,7 +531,6 @@ export default function StudyTrackLandingPage() {
 
           <div className="st-footer-links-col">
             <h4>Product</h4>
-            <a href="#planner-preview">Weekly Planner</a>
             <a href="#features">Timetable Sync</a>
             <a href="#features">Focus Timer</a>
             <a href="#features">Friend Accountability</a>
