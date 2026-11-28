@@ -1,1130 +1,953 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import React, { useState } from 'react'
 import {
-  BookOpen, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft,
-  ChevronRight, Circle, Clock3, Command, Flame, GraduationCap,
-  LayoutDashboard, Menu, Moon, MoreHorizontal, Plus, Search, Settings,
-  Sparkles, Sun, Target, TrendingUp, X, Zap,
+  CalendarDays,
+  Clock3,
+  Flame,
+  Users,
+  ArrowRight,
+  CheckCircle2,
+  Sparkles,
+  Play,
+  Download,
+  Calendar,
+  Layers,
+  TrendingUp,
+  Target,
+  ShieldCheck,
+  ChevronRight,
+  Menu,
+  X,
+  ExternalLink,
+  Laptop,
+  Check,
+  Bell,
+  Search,
 } from 'lucide-react'
 
-type Subject = {
-  name: string
-  color: string
-  difficulty: string
-  target: number
-  progress: number
-  exam: string
-}
-
-type Task = {
-  id: number
-  title: string
-  subject: string
-  type: string
-  deadline: string
-  priority: string
-  hours: number
-  status: string
-}
-
-type Prefs = {
-  dark: boolean
-  dailyTarget: number
-  studyDuration: number
-  breakDuration: number
-}
-
-const DEFAULT_SUBJECTS: Subject[] = [
-  { name: 'Data Structures', color: '#6366f1', difficulty: 'Advanced', target: 8, progress: 72, exam: 'Dec 12, 2026' },
-  { name: 'Database Systems', color: '#0d9488', difficulty: 'Intermediate', target: 6, progress: 58, exam: 'Dec 16, 2026' },
-  { name: 'Operating Systems', color: '#f59e0b', difficulty: 'Advanced', target: 7, progress: 46, exam: 'Dec 19, 2026' },
-  { name: 'Web Development', color: '#ec4899', difficulty: 'Intermediate', target: 5, progress: 83, exam: 'Dec 22, 2026' },
-  { name: 'Mathematics', color: '#3b82f6', difficulty: 'Advanced', target: 6, progress: 64, exam: 'Dec 27, 2026' },
-]
-
-const DEFAULT_TASKS: Task[] = [
-  { id: 1, title: 'Assignment 2: Normalization', subject: 'Database Systems', type: 'Assignment', deadline: 'Today, 11:59 PM', priority: 'High', hours: 2, status: 'In Progress' },
-  { id: 2, title: 'Mid-term revision', subject: 'Operating Systems', type: 'Revision', deadline: 'Tomorrow', priority: 'High', hours: 3, status: 'Pending' },
-  { id: 3, title: 'Linked list practice set', subject: 'Data Structures', type: 'Practice', deadline: 'Nov 30', priority: 'Medium', hours: 1.5, status: 'Pending' },
-  { id: 4, title: 'Mini project: Study tracker', subject: 'Web Development', type: 'Project', deadline: 'Dec 03', priority: 'Medium', hours: 4, status: 'In Progress' },
-  { id: 5, title: 'Unit 4 problem set', subject: 'Mathematics', type: 'Practice', deadline: 'Dec 05', priority: 'Low', hours: 2, status: 'Completed' },
-]
-
-const DEFAULT_PREFS: Prefs = {
-  dark: false,
-  dailyTarget: 4,
-  studyDuration: 50,
-  breakDuration: 10,
-}
-
-const NAV_ITEMS = [
-  { name: 'Dashboard', icon: LayoutDashboard },
-  { name: 'Subjects', icon: BookOpen },
-  { name: 'Tasks', icon: CheckCircle2 },
-  { name: 'Timetable', icon: CalendarDays },
-  { name: 'Progress', icon: TrendingUp },
-  { name: 'Settings', icon: Settings },
-]
-
-const SESSIONS = [
-  { time: '09:00', end: '10:30', title: 'DSA · Trees & graphs', note: 'Deep focus · 90 min', color: '#6366f1', icon: 'D' },
-  { time: '11:00', end: '12:00', title: 'Database Systems', note: 'Review normalization', color: '#0d9488', icon: 'DB' },
-  { time: '14:00', end: '15:30', title: 'Operating Systems', note: 'Process scheduling', color: '#f59e0b', icon: 'OS' },
-  { time: '16:00', end: '17:00', title: 'Web Development', note: 'Project sprint', color: '#ec4899', icon: 'W' },
-]
-
-const WEEK_HOURS = [3.5, 2.4, 4.3, 2.8, 3.7, 1.8, 0.9]
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-const STORAGE_KEY = 'studyflow-data'
-
-export default function StudyFlowApp() {
-  const [page, setPage] = useState('Dashboard')
-  const [subjects, setSubjects] = useState(DEFAULT_SUBJECTS)
-  const [tasks, setTasks] = useState(DEFAULT_TASKS)
-  const [prefs, setPrefs] = useState(DEFAULT_PREFS)
-  const [filter, setFilter] = useState('All')
-  const [modal, setModal] = useState<'subject' | 'task' | null>(null)
-  const [toast, setToast] = useState('')
-  const [mobileNav, setMobileNav] = useState(false)
-  const [week, setWeek] = useState(0)
-  const [generating, setGenerating] = useState(false)
-  const [query, setQuery] = useState('')
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY)
-      if (!saved) return
-      const data = JSON.parse(saved)
-      if (data.subjects) setSubjects(data.subjects)
-      if (data.tasks) setTasks(data.tasks)
-      setPrefs({
-        dark: data.dark ?? false,
-        dailyTarget: data.dailyTarget ?? 4,
-        studyDuration: data.studyDuration ?? 50,
-        breakDuration: data.breakDuration ?? 10,
-      })
-    } catch {
-      // Ignore corrupt local storage and stick with defaults
-    }
-  }, [])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ subjects, tasks, ...prefs }))
-    } catch {
-      // Ignore storage quota / privacy mode errors
-    }
-  }, [subjects, tasks, prefs])
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => setToast(''), 3200)
-    return () => window.clearTimeout(timer)
-  }, [toast])
-
-  const completed = tasks.filter(t => t.status === 'Completed').length
-  const openCount = tasks.length - completed
-  const overall = Math.round(subjects.reduce((sum, s) => sum + s.progress, 0) / Math.max(subjects.length, 1))
-
-  const visibleTasks = useMemo(() => {
-    const q = query.toLowerCase()
-    return tasks.filter(t => {
-      const matchesQuery = `${t.title} ${t.subject}`.toLowerCase().includes(q)
-      const matchesFilter = filter === 'All' || (filter === 'High Priority' ? t.priority === 'High' : t.status === filter)
-      return matchesQuery && matchesFilter
-    })
-  }, [tasks, filter, query])
-
-  function generateSchedule() {
-    setGenerating(true)
-    window.setTimeout(() => {
-      setGenerating(false)
-      setToast('Your new study plan is ready!')
-    }, 1100)
-  }
-
-  function toggleTask(id: number) {
-    setTasks(prev => prev.map(t => (t.id === id ? { ...t, status: t.status === 'Completed' ? 'Pending' : 'Completed' } : t)))
-    setToast('Task status updated successfully')
-  }
-
-  function addSubject(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const name = String(form.get('name')).trim()
-    if (!name) return
-
-    setSubjects(prev => [
-      ...prev,
-      {
-        name,
-        color: String(form.get('color')),
-        difficulty: String(form.get('difficulty')),
-        target: Number(form.get('target')),
-        progress: 0,
-        exam: 'Not scheduled',
-      },
-    ])
-    setModal(null)
-    setToast('Subject added to your planner')
-  }
-
-  function addTask(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const title = String(form.get('title')).trim()
-    if (!title) return
-
-    setTasks(prev => [
-      {
-        id: Date.now(),
-        title,
-        subject: String(form.get('subject')),
-        type: String(form.get('type')),
-        deadline: String(form.get('deadline')) || 'No deadline',
-        priority: String(form.get('priority')),
-        hours: Number(form.get('hours')),
-        status: 'Pending',
-      },
-      ...prev,
-    ])
-    setModal(null)
-    setToast('Task added to your list')
-  }
-
-  function goTo(name: string) {
-    setPage(name)
-    setMobileNav(false)
-  }
-
-  function resetData() {
-    setSubjects(DEFAULT_SUBJECTS)
-    setTasks(DEFAULT_TASKS)
-    setPrefs(DEFAULT_PREFS)
-    setToast('Demo data restored')
-  }
-
-  function updatePref<K extends keyof Prefs>(key: K, value: Prefs[K]) {
-    setPrefs(prev => ({ ...prev, [key]: value }))
-  }
+export default function StudyTrackLandingPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [activeTimerMode, setActiveTimerMode] = useState<'pomodoro' | 'open'>('pomodoro')
+  const [activePlanTab, setActivePlanTab] = useState<'all' | 'classes' | 'study'>('all')
 
   return (
-    <div className={`studyflow ${prefs.dark ? 'theme-dark' : ''}`}>
-      <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark"><Command size={19} strokeWidth={2.6} /></div>
-          <span>studyflow</span>
-          <span className="brand-dot">.</span>
-          <button className="mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation">
-            <X size={18} />
-          </button>
-        </div>
+    <div className="studytrack-site">
+      {/* 1. NAVIGATION BAR */}
+      <header className="st-navbar">
+        <div className="st-nav-container">
+          <a href="#" className="st-brand">
+            <span className="st-brand-logo">
+              <CalendarDays size={20} strokeWidth={2.4} />
+            </span>
+            <span className="st-brand-name">
+              Study<span className="st-brand-accent">-Track</span>
+            </span>
+          </a>
 
-        <div className="workspace-label">WORKSPACE</div>
-        <nav aria-label="Main navigation">
-          {NAV_ITEMS.map(({ name, icon: Icon }) => (
+          <nav className="st-nav-links">
+            <a href="#planner-preview">Planner Preview</a>
+            <a href="#features">Features</a>
+            <a href="#semester-journey">Semester Journey</a>
+            <a href="#pricing">Pricing</a>
+          </nav>
+
+          <div className="st-nav-actions">
+            <a href="#signup" className="st-btn-ghost">
+              Log in
+            </a>
+            <a href="#signup" className="st-btn-primary">
+              <span>Get Started Free</span>
+              <ArrowRight size={15} />
+            </a>
             <button
-              key={name}
-              className={`nav-link ${page === name ? 'active' : ''}`}
-              onClick={() => goTo(name)}
+              className="st-mobile-toggle"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Toggle navigation menu"
             >
-              <Icon size={18} strokeWidth={1.8} />
-              <span>{name}</span>
-              {name === 'Tasks' && <span className="nav-count">{openCount}</span>}
+              {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="weekly-goal">
-            <div className="goal-head">
-              <span>Weekly goal</span>
-              <Target size={16} />
-            </div>
-            <strong>18.5 <small>/ 32 hrs</small></strong>
-            <div className="goal-track"><span style={{ width: '58%' }} /></div>
-            <p>You&apos;re doing great, keep it up!</p>
-          </div>
-          <div className="user-profile">
-            <div className="avatar">R</div>
-            <div className="user-copy">
-              <strong>Rahul S.</strong>
-              <span>Computer Science</span>
-            </div>
-            <MoreHorizontal size={19} className="user-more" />
           </div>
         </div>
-      </aside>
 
-      {mobileNav && <button className="nav-scrim" aria-label="Close menu" onClick={() => setMobileNav(false)} />}
-
-      <main className="main-area">
-        <header className="topbar">
-          <div className="top-left">
-            <button className="mobile-menu icon-button" onClick={() => setMobileNav(true)} aria-label="Open navigation">
-              <Menu size={20} />
-            </button>
-            <div className="breadcrumb">
-              Workspace <ChevronRight size={14} /> <span>{page}</span>
+        {/* Mobile Dropdown Menu */}
+        {mobileMenuOpen && (
+          <div className="st-mobile-menu">
+            <a href="#planner-preview" onClick={() => setMobileMenuOpen(false)}>
+              Planner Preview
+            </a>
+            <a href="#features" onClick={() => setMobileMenuOpen(false)}>
+              Features
+            </a>
+            <a href="#semester-journey" onClick={() => setMobileMenuOpen(false)}>
+              Semester Journey
+            </a>
+            <a href="#pricing" onClick={() => setMobileMenuOpen(false)}>
+              Pricing
+            </a>
+            <div className="st-mobile-cta">
+              <a href="#signup" className="st-btn-primary full-width">
+                Get Started Free
+              </a>
             </div>
           </div>
+        )}
+      </header>
 
-          <div className="top-actions">
-            <label className="searchbox">
-              <Search size={16} />
-              <input
-                aria-label="Search tasks"
-                placeholder="Search anything..."
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-              />
-              <kbd>⌘ K</kbd>
-            </label>
-            <span className="top-divider" />
-            <button className="icon-button" aria-label="Toggle theme" onClick={() => updatePref('dark', !prefs.dark)}>
-              {prefs.dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button className="avatar top-avatar" aria-label="Rahul profile">R</button>
+      {/* 2. HERO SECTION */}
+      <section className="st-hero-section">
+        <div className="st-hero-glow" />
+        <div className="st-container st-hero-content">
+          <div className="st-announcement-chip">
+            <span className="chip-badge">New</span>
+            <span>Free study planner & timetable tracker for students</span>
+            <Sparkles size={14} className="chip-icon" />
           </div>
-        </header>
 
-        <div className="content">
-          {page === 'Dashboard' && (
-            <Dashboard
-              subjects={subjects}
-              tasks={tasks}
-              completed={completed}
-              overall={overall}
-              generating={generating}
-              onGenerate={generateSchedule}
-              onNavigate={goTo}
-              onComplete={toggleTask}
-            />
-          )}
-          {page === 'Subjects' && <Subjects subjects={subjects} onAdd={() => setModal('subject')} />}
-          {page === 'Tasks' && (
-            <Tasks
-              tasks={visibleTasks}
-              subjects={subjects}
-              filter={filter}
-              setFilter={setFilter}
-              query={query}
-              setQuery={setQuery}
-              onAdd={() => setModal('task')}
-              onComplete={toggleTask}
-            />
-          )}
-          {page === 'Timetable' && (
-            <Timetable week={week} setWeek={setWeek} onGenerate={generateSchedule} generating={generating} />
-          )}
-          {page === 'Progress' && <Progress subjects={subjects} tasks={tasks} overall={overall} completed={completed} />}
-          {page === 'Settings' && <SettingsPage prefs={prefs} onUpdate={updatePref} onReset={resetData} />}
-        </div>
-      </main>
+          <h1 className="st-hero-headline">
+            Stop guessing. <br className="hidden-mobile" />
+            <span className="st-gradient-text">Start tracking.</span>
+          </h1>
 
-      {modal && (
-        <Modal title={modal === 'subject' ? 'Add a subject' : 'Add a new task'} onClose={() => setModal(null)}>
-          {modal === 'subject' ? (
-            <form onSubmit={addSubject} className="form-grid">
-              <label className="field full">
-                Subject name
-                <input required name="name" placeholder="e.g. Computer Networks" />
-              </label>
-              <label className="field">
-                Difficulty
-                <select name="difficulty">
-                  <option>Intermediate</option>
-                  <option>Beginner</option>
-                  <option>Advanced</option>
-                </select>
-              </label>
-              <label className="field">
-                Weekly target (hours)
-                <input required name="target" type="number" min="1" max="40" defaultValue="5" />
-              </label>
-              <label className="field full">
-                Subject colour
-                <div className="color-choice">
-                  <input type="color" name="color" defaultValue="#7467f0" />
-                  <span>Choose a colour to recognize this subject</span>
-                </div>
-              </label>
-              <div className="form-actions">
-                <button type="button" className="button button-quiet" onClick={() => setModal(null)}>Cancel</button>
-                <button className="button button-primary">Add subject</button>
-              </div>
-            </form>
-          ) : (
-            <form onSubmit={addTask} className="form-grid">
-              <label className="field full">
-                Task name
-                <input required name="title" placeholder="What do you need to work on?" />
-              </label>
-              <label className="field">
-                Subject
-                <select name="subject">
-                  {subjects.map(s => <option key={s.name}>{s.name}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                Task type
-                <select name="type">
-                  <option>Assignment</option>
-                  <option>Revision</option>
-                  <option>Practice</option>
-                  <option>Project</option>
-                  <option>Reading</option>
-                </select>
-              </label>
-              <label className="field">
-                Deadline
-                <input name="deadline" type="date" />
-              </label>
-              <label className="field">
-                Priority
-                <select name="priority">
-                  <option>Medium</option>
-                  <option>High</option>
-                  <option>Low</option>
-                </select>
-              </label>
-              <label className="field full">
-                Estimated hours
-                <input name="hours" type="number" min="0.5" step="0.5" defaultValue="1" />
-              </label>
-              <div className="form-actions">
-                <button type="button" className="button button-quiet" onClick={() => setModal(null)}>Cancel</button>
-                <button className="button button-primary">Add task</button>
-              </div>
-            </form>
-          )}
-        </Modal>
-      )}
+          <p className="st-hero-subhead">
+            Import your school or university timetable in seconds, track focused study hours without
+            the guesswork, and stay accountable with study friends all semester long.
+          </p>
 
-      {toast && (
-        <div className="toast" role="status">
-          <CheckCircle2 size={18} />
-          {toast}
-          <button aria-label="Dismiss notification" onClick={() => setToast('')}>
-            <X size={15} />
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
+          <div className="st-hero-actions">
+            <a href="#signup" className="st-btn-primary st-btn-lg">
+              <span>Start Planning for Free</span>
+              <ArrowRight size={17} />
+            </a>
+            <a href="#planner-preview" className="st-btn-outline st-btn-lg">
+              <Play size={15} fill="currentColor" />
+              <span>Explore Weekly Planner</span>
+            </a>
+          </div>
 
-function PageHeading({
-  eyebrow,
-  title,
-  description,
-  action,
-}: {
-  eyebrow: string
-  title: string
-  description: string
-  action?: React.ReactNode
-}) {
-  return (
-    <div className="page-heading">
-      <div>
-        <div className="eyebrow">{eyebrow}</div>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-      {action}
-    </div>
-  )
-}
-
-function Dashboard({
-  subjects,
-  tasks,
-  completed,
-  overall,
-  generating,
-  onGenerate,
-  onNavigate,
-  onComplete,
-}: {
-  subjects: Subject[]
-  tasks: Task[]
-  completed: number
-  overall: number
-  generating: boolean
-  onGenerate: () => void
-  onNavigate: (page: string) => void
-  onComplete: (id: number) => void
-}) {
-  const upcoming = tasks.filter(t => t.status !== 'Completed').slice(0, 3)
-  const stats = [
-    { icon: <Clock3 />, label: 'Study hours this week', value: '18.5h', detail: 'of 32h weekly goal', trend: '↑ 12%', tone: 'purple' },
-    { icon: <CheckCircle2 />, label: 'Tasks completed', value: `${completed + 12}`, detail: 'across all subjects', trend: '↑ 4 this week', tone: 'green' },
-    { icon: <CalendarDays />, label: 'Upcoming deadlines', value: `${tasks.filter(t => t.status !== 'Completed').length + 2}`, detail: 'next 7 days', trend: '2 urgent', tone: 'orange' },
-    { icon: <TrendingUp />, label: 'Overall progress', value: `${overall}%`, detail: 'semester completion', trend: '↑ 8%', tone: 'blue' },
-  ]
-
-  return (
-    <>
-      <div className="welcome-row">
-        <div>
-          <div className="eyebrow">FRIDAY, NOVEMBER 28, 2026</div>
-          <h1>Good evening, Rahul <span className="wave">✦</span></h1>
-          <p>A little progress each day adds up to big results.</p>
-        </div>
-        <button className="button button-primary generate-button" onClick={onGenerate} disabled={generating}>
-          {generating ? <span className="spinner" /> : <Sparkles size={17} />}
-          {generating ? 'Building your plan' : 'Generate schedule'}
-        </button>
-      </div>
-
-      <section className="stats-grid">
-        {stats.map(stat => (
-          <div className="stat-card" key={stat.label}>
-            <div className={`stat-icon ${stat.tone}`}>{stat.icon}</div>
-            <span className="stat-label">{stat.label}</span>
-            <div className="stat-number">{stat.value}</div>
-            <div className="stat-bottom">
-              <span>{stat.detail}</span>
-              <span className={`stat-trend ${stat.tone}`}>{stat.trend}</span>
+          <div className="st-hero-trust-bar">
+            <div className="trust-item">
+              <CheckCircle2 size={16} className="text-emerald" />
+              <span>Free forever basic plan</span>
+            </div>
+            <div className="trust-divider" />
+            <div className="trust-item">
+              <CheckCircle2 size={16} className="text-emerald" />
+              <span>Syncs with Google, Outlook & Apple</span>
+            </div>
+            <div className="trust-divider" />
+            <div className="trust-item">
+              <CheckCircle2 size={16} className="text-emerald" />
+              <span>No credit card required</span>
             </div>
           </div>
-        ))}
+        </div>
       </section>
 
-      <div className="dashboard-grid">
-        <section className="panel schedule-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Today&apos;s schedule</h2>
-              <p>Friday, November 28 <span className="today-chip">TODAY</span></p>
-            </div>
-            <button className="text-button" onClick={() => onNavigate('Timetable')}>
-              Full timetable <ChevronRight size={15} />
-            </button>
+      {/* 3. PLANNER PREVIEW SECTION (Centerpiece Interactive Mockup) */}
+      <section id="planner-preview" className="st-planner-section">
+        <div className="st-container">
+          <div className="st-section-header">
+            <span className="st-section-tag">Interactive Planner</span>
+            <h2 className="st-section-title">Your whole semester at a glance.</h2>
+            <p className="st-section-sub">
+              Drag classes into place, block out deep study sessions, and watch your weekly hours
+              tally up automatically.
+            </p>
           </div>
-          <div className="timeline">
-            {SESSIONS.map((session, i) => (
-              <div className={`timeline-row ${i === 0 ? 'now-row' : ''}`} key={session.title}>
-                <div className="time-label">{session.time}<span>{session.end}</span></div>
-                <div className="timeline-line"><i style={{ background: session.color }} /></div>
-                <div className="session-card" style={{ '--session-color': session.color } as React.CSSProperties}>
-                  <div className="session-icon">{session.icon}</div>
-                  <div className="session-copy">
-                    <strong>{session.title}</strong>
-                    <span>{session.note}</span>
+
+          {/* Large Desktop Planner Frame */}
+          <div className="st-planner-frame">
+            {/* Window Topbar */}
+            <div className="st-window-topbar">
+              <div className="st-window-dots">
+                <span className="dot dot-red" />
+                <span className="dot dot-amber" />
+                <span className="dot dot-green" />
+              </div>
+
+              <div className="st-window-title">
+                <span>Study-Track · Week 8: Fall Semester 2026</span>
+              </div>
+
+              <div className="st-window-actions">
+                <span className="live-status-pill">
+                  <span className="live-pulse" /> Live Syncing
+                </span>
+              </div>
+            </div>
+
+            {/* App Internal Toolbar */}
+            <div className="st-planner-toolbar">
+              <div className="planner-dates-nav">
+                <button className="nav-arrow-btn">‹</button>
+                <strong>Nov 24 – Nov 30, 2026</strong>
+                <button className="nav-arrow-btn">›</button>
+                <span className="today-badge">Today is Fri 28</span>
+              </div>
+
+              <div className="planner-filter-pills">
+                <button
+                  className={`filter-btn ${activePlanTab === 'all' ? 'active' : ''}`}
+                  onClick={() => setActivePlanTab('all')}
+                >
+                  All (18 blocks)
+                </button>
+                <button
+                  className={`filter-btn ${activePlanTab === 'classes' ? 'active' : ''}`}
+                  onClick={() => setActivePlanTab('classes')}
+                >
+                  Lectures & Labs
+                </button>
+                <button
+                  className={`filter-btn ${activePlanTab === 'study' ? 'active' : ''}`}
+                  onClick={() => setActivePlanTab('study')}
+                >
+                  Deep Focus
+                </button>
+              </div>
+
+              <button className="st-btn-small-primary">+ Log Study Session</button>
+            </div>
+
+            {/* Floating Top Stat Cards Row */}
+            <div className="st-stat-cards-row">
+              {/* Stat 1: Focus Time */}
+              <div className="st-stat-card">
+                <div className="stat-card-head">
+                  <span className="stat-icon-wrap indigo">
+                    <Clock3 size={17} />
+                  </span>
+                  <span className="stat-label">Today's Focus</span>
+                </div>
+                <div className="stat-number">3h 45m</div>
+                <div className="stat-foot positive">
+                  <span>+45m vs yesterday</span>
+                  <span className="pomo-pill">Pomodoro</span>
+                </div>
+              </div>
+
+              {/* Stat 2: Streak */}
+              <div className="st-stat-card">
+                <div className="stat-card-head">
+                  <span className="stat-icon-wrap amber">
+                    <Flame size={17} />
+                  </span>
+                  <span className="stat-label">Study Streak</span>
+                </div>
+                <div className="stat-number">14 Days 🔥</div>
+                <div className="stat-week-days">
+                  <span className="day-checked">M</span>
+                  <span className="day-checked">T</span>
+                  <span className="day-checked">W</span>
+                  <span className="day-checked">T</span>
+                  <span className="day-checked current">F</span>
+                  <span>S</span>
+                  <span>S</span>
+                </div>
+              </div>
+
+              {/* Stat 3: Weekly Goal */}
+              <div className="st-stat-card">
+                <div className="stat-card-head">
+                  <span className="stat-icon-wrap emerald">
+                    <Target size={17} />
+                  </span>
+                  <span className="stat-label">Weekly Target</span>
+                </div>
+                <div className="stat-number">
+                  24.5 <small>/ 30 hrs</small>
+                </div>
+                <div className="stat-progress-bar">
+                  <div className="progress-fill" style={{ width: '82%' }} />
+                </div>
+              </div>
+
+              {/* Stat 4: Study Friends Online */}
+              <div className="st-stat-card">
+                <div className="stat-card-head">
+                  <span className="stat-icon-wrap blue">
+                    <Users size={17} />
+                  </span>
+                  <span className="stat-label">Friends Studying</span>
+                </div>
+                <div className="friends-avatars-list">
+                  <div className="friend-item">
+                    <div className="friend-avatar a1">A</div>
+                    <div>
+                      <strong>Alex M.</strong>
+                      <small>Algorithms (52m)</small>
+                    </div>
                   </div>
-                  <button className="session-check" aria-label={`Complete ${session.title}`} onClick={() => onComplete(i + 1)}>
-                    <Circle size={18} />
+                  <div className="friend-item">
+                    <div className="friend-avatar a2">M</div>
+                    <div>
+                      <strong>Maya K.</strong>
+                      <small>Organic Chem (25m)</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Weekly Calendar Mockup Grid */}
+            <div className="st-calendar-scroll-wrap">
+              <div className="st-calendar-grid">
+                {/* Column Headers */}
+                <div className="grid-time-header">Time</div>
+                <div className="grid-day-header">
+                  <span>Mon</span> <strong>24</strong>
+                </div>
+                <div className="grid-day-header">
+                  <span>Tue</span> <strong>25</strong>
+                </div>
+                <div className="grid-day-header">
+                  <span>Wed</span> <strong>26</strong>
+                </div>
+                <div className="grid-day-header">
+                  <span>Thu</span> <strong>27</strong>
+                </div>
+                <div className="grid-day-header is-today">
+                  <span>Fri</span> <strong>28</strong> <span className="today-chip">TODAY</span>
+                </div>
+                <div className="grid-day-header weekend">
+                  <span>Sat</span> <strong>29</strong>
+                </div>
+                <div className="grid-day-header weekend">
+                  <span>Sun</span> <strong>30</strong>
+                </div>
+
+                {/* 09:00 Row */}
+                <div className="grid-time-slot">09:00</div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-indigo">
+                      <strong>CS 301 · Algorithms</strong>
+                      <span>Hall B · 90 min</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-purple">
+                      <strong>DSA Practice Problems</strong>
+                      <span>LeetCode trees · 2h</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-indigo">
+                      <strong>CS 301 · Algorithms</strong>
+                      <span>Hall B · 90 min</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-purple">
+                      <strong>Math Problem Set 4</strong>
+                      <span>Calculus III · 90m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell current-day-cell">
+                  <div className="current-time-line" />
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-indigo active-now">
+                      <span className="live-pill">IN PROGRESS</span>
+                      <strong>CS 301 · Algorithms Lab</strong>
+                      <span>Comp Lab 4 · 90 min</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-amber">
+                      <strong>Weekend Review</strong>
+                      <span>Flashcards · 60m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell empty-cell" />
+
+                {/* 11:30 Row */}
+                <div className="grid-time-slot">11:30</div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-emerald">
+                      <strong>Database Systems</strong>
+                      <span>Auditorium A · 60m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-amber">
+                      <strong>Operating Systems</strong>
+                      <span>Lecture 14 · 60m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-emerald">
+                      <strong>Database Systems</strong>
+                      <span>Auditorium A · 60m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-amber">
+                      <strong>Operating Systems</strong>
+                      <span>Lecture 15 · 60m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell current-day-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-emerald">
+                      <strong>SQL & Normalization</strong>
+                      <span>Assignment 2 · 2h</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell empty-cell" />
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-cyan">
+                      <strong>Weekly Pacing Prep</strong>
+                      <span>Plan next week · 45m</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* 14:00 Row */}
+                <div className="grid-time-slot">14:00</div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-rose">
+                      <strong>Web Dev Sprint</strong>
+                      <span>Project sprint · 2h</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-cyan">
+                      <strong>Statistics & Probability</strong>
+                      <span>Seminar room · 90m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-purple">
+                      <strong>Deep Focus: OS Memory</strong>
+                      <span>Virtual memory · 90m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'study' && (
+                    <div className="calendar-block class-cyan">
+                      <strong>Statistics & Probability</strong>
+                      <span>Seminar room · 90m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell current-day-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-rose">
+                      <strong>Web Dev Sprint</strong>
+                      <span>Frontend auth · 90m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-emerald">
+                      <strong>Past Paper Practice</strong>
+                      <span>Midterm test · 2h</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell empty-cell" />
+
+                {/* 17:00 Row */}
+                <div className="grid-time-slot">17:00</div>
+                <div className="grid-cell empty-cell" />
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-blue">
+                      <strong>Study Group: Maya & Alex</strong>
+                      <span>Discord room · 90m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell empty-cell" />
+                <div className="grid-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-blue">
+                      <strong>Library Session: Alex</strong>
+                      <span>Campus library · 2h</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell current-day-cell">
+                  {activePlanTab !== 'classes' && (
+                    <div className="calendar-block focus-amber">
+                      <strong>Weekly Recap & Log</strong>
+                      <span>Wrap up week · 45m</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid-cell empty-cell" />
+                <div className="grid-cell empty-cell" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. SEMESTER JOURNEY SECTION (Key Feature Cards with Dashboard-style Illustrations) */}
+      <section id="semester-journey" className="st-journey-section">
+        <div className="st-container">
+          <div className="st-section-header">
+            <span className="st-section-tag">Semester Journey</span>
+            <h2 className="st-section-title">Built for how students actually study.</h2>
+            <p className="st-section-sub">
+              From the first week of lectures to final exam week, Study-Track keeps you organized and
+              ahead of deadlines.
+            </p>
+          </div>
+
+          <div className="st-features-grid">
+            {/* Feature 1: Timetable Import */}
+            <div className="st-feature-card">
+              <div className="feature-text-block">
+                <span className="feature-step-num">01</span>
+                <h3>Instant Timetable Import</h3>
+                <p>
+                  Paste your university ICS calendar link or sync directly with Google Calendar,
+                  Apple Calendar, or Outlook. All lectures, labs, and tutorials drop onto your
+                  schedule in two clicks.
+                </p>
+                <ul className="feature-checklist">
+                  <li>
+                    <Check size={14} className="text-emerald" /> Auto-updates when classes change
+                  </li>
+                  <li>
+                    <Check size={14} className="text-emerald" /> Distinguishes lectures from study
+                    blocks
+                  </li>
+                </ul>
+              </div>
+
+              {/* Dashboard Illustration: Timetable Sync */}
+              <div className="feature-mock-illustration">
+                <div className="mock-dialog">
+                  <div className="mock-dialog-header">
+                    <strong>Import University Timetable</strong>
+                    <span className="badge-ics">ICS Link</span>
+                  </div>
+                  <div className="mock-input-row">
+                    <span className="input-mock-url">
+                      https://portal.university.edu/calendar/export.ics
+                    </span>
+                    <button className="btn-mock-sync">Sync</button>
+                  </div>
+                  <div className="mock-sync-result">
+                    <div className="sync-chip green">
+                      <CheckCircle2 size={13} />
+                      <span>14 weekly lectures synced</span>
+                    </div>
+                    <div className="sync-chip blue">
+                      <CheckCircle2 size={13} />
+                      <span>4 lab sessions added</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Feature 2: Focus Timer */}
+            <div className="st-feature-card">
+              <div className="feature-text-block">
+                <span className="feature-step-num">02</span>
+                <h3>Distraction-Free Focus Timer</h3>
+                <p>
+                  Track study blocks with flexible open-ended tracking or customized Pomodoro
+                  intervals. Every session logs hours directly toward the chosen subject, creating
+                  real data you can trust.
+                </p>
+                <div className="timer-mode-toggle">
+                  <button
+                    className={`toggle-pill ${activeTimerMode === 'pomodoro' ? 'active' : ''}`}
+                    onClick={() => setActiveTimerMode('pomodoro')}
+                  >
+                    Pomodoro (25/5)
+                  </button>
+                  <button
+                    className={`toggle-pill ${activeTimerMode === 'open' ? 'active' : ''}`}
+                    onClick={() => setActiveTimerMode('open')}
+                  >
+                    Stopwatch Mode
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
-          <div className="schedule-footer">
-            <Clock3 size={15} />
-            <span>Next up in <strong>25 minutes</strong></span>
-            <div className="focus-dots"><i /><i /><i /></div>
-          </div>
-        </section>
 
-        <section className="panel deadlines-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Upcoming deadlines</h2>
-              <p>Stay ahead of the curve</p>
-            </div>
-            <button className="dots-button" aria-label="More deadline options"><MoreHorizontal size={19} /></button>
-          </div>
-          <div className="deadline-list">
-            {upcoming.map((task, i) => (
-              <div className="deadline-item" key={task.id}>
-                <div className={`deadline-icon deadline-${i}`}><CalendarDays size={17} /></div>
-                <div className="deadline-copy">
-                  <strong>{task.title}</strong>
-                  <span>{task.subject}</span>
-                </div>
-                <div className={`deadline-time ${i === 0 ? 'urgent-text' : ''}`}>
-                  {i === 0 ? 'Today' : task.deadline.split(',')[0]}
-                </div>
-              </div>
-            ))}
-          </div>
-          <button className="all-deadlines" onClick={() => onNavigate('Tasks')}>
-            View all tasks <ChevronRight size={15} />
-          </button>
-        </section>
-
-        <section className="panel chart-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Weekly study hours</h2>
-              <p>You&apos;re building a great rhythm</p>
-            </div>
-            <button className="period-select">This week <ChevronDown size={14} /></button>
-          </div>
-          <div className="chart-summary">
-            <strong>18.5 <small>hrs</small></strong>
-            <span className="positive-pill"><TrendingUp size={13} /> 12.4%</span>
-            <span className="chart-compare">vs. last week</span>
-          </div>
-          <div className="bar-chart" aria-label="Weekly study hours chart">
-            {WEEK_HOURS.map((value, i) => (
-              <div className="bar-group" key={i}>
-                <div className="bar-track">
-                  <div className={`bar ${i === 4 ? 'bar-current' : ''}`} style={{ height: `${(value / 5) * 100}%` }} />
-                </div>
-                <span>{DAY_LETTERS[i]}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="panel subject-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Your subjects</h2>
-              <p>Progress across this semester</p>
-            </div>
-            <button className="text-button" onClick={() => onNavigate('Subjects')}>
-              All subjects <ChevronRight size={15} />
-            </button>
-          </div>
-          <div className="subject-progress-list">
-            {subjects.slice(0, 4).map(s => (
-              <div className="subject-progress-row" key={s.name}>
-                <span className="subject-dot" style={{ background: s.color }} />
-                <span className="subject-name">{s.name}</span>
-                <div className="progress-track"><span style={{ width: `${s.progress}%`, background: s.color }} /></div>
-                <span className="progress-value">{s.progress}%</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <section className="quote-banner">
-        <div className="quote-mark">“</div>
-        <div>
-          <p>Success is the sum of small efforts, repeated day in and day out.</p>
-          <span>— Robert Collier</span>
-        </div>
-        <div className="quote-art">
-          <div className="quote-orbit orbit-one" />
-          <div className="quote-orbit orbit-two" />
-          <div className="quote-spark">✦</div>
-          <div className="quote-book"><BookOpen size={23} /></div>
-        </div>
-      </section>
-    </>
-  )
-}
-
-function Subjects({ subjects, onAdd }: { subjects: Subject[]; onAdd: () => void }) {
-  const totalHours = subjects.reduce((sum, s) => sum + s.target, 0)
-
-  return (
-    <>
-      <PageHeading
-        eyebrow="YOUR LEARNING"
-        title="Your subjects"
-        description="Every subject, one clear path forward."
-        action={<button className="button button-primary" onClick={onAdd}><Plus size={17} /> Add subject</button>}
-      />
-
-      <div className="subject-card-grid">
-        {subjects.map((s, i) => (
-          <article className="subject-card" key={s.name}>
-            <div className="subject-card-top">
-              <div className="subject-emblem" style={{ background: `${s.color}16`, color: s.color }}>
-                <BookOpen size={21} />
-              </div>
-              <button className="dots-button" aria-label={`Options for ${s.name}`}><MoreHorizontal size={19} /></button>
-            </div>
-            <h2>{s.name}</h2>
-            <div className="subject-meta">
-              <span className="difficulty-dot" style={{ background: s.color }} />
-              {s.difficulty}
-              <span className="meta-separator">·</span>
-              <span>{s.target} hrs / week</span>
-            </div>
-            <div className="subject-card-progress">
-              <div><span>Course progress</span><strong>{s.progress}%</strong></div>
-              <div className="progress-track"><span style={{ width: `${s.progress}%`, background: s.color }} /></div>
-            </div>
-            <div className="subject-exam">
-              <CalendarDays size={15} />
-              <span>Next exam</span>
-              <strong>{s.exam}</strong>
-            </div>
-            <div className="subject-card-footer">
-              <span className="subject-card-label" style={{ color: s.color, background: `${s.color}14` }}>
-                {i === 0 ? 'In focus' : 'On track'}
-              </span>
-              <button className="text-button">View details <ChevronRight size={14} /></button>
-            </div>
-          </article>
-        ))}
-      </div>
-
-      <div className="subject-tip">
-        <Sparkles size={18} />
-        <div>
-          <strong>Small steps make a big difference</strong>
-          <span>You&apos;re studying {totalHours} hours a week across {subjects.length} subjects. Keep your goals balanced!</span>
-        </div>
-      </div>
-    </>
-  )
-}
-
-function Tasks({
-  tasks,
-  subjects,
-  filter,
-  setFilter,
-  query,
-  setQuery,
-  onAdd,
-  onComplete,
-}: {
-  tasks: Task[]
-  subjects: Subject[]
-  filter: string
-  setFilter: (f: string) => void
-  query: string
-  setQuery: (q: string) => void
-  onAdd: () => void
-  onComplete: (id: number) => void
-}) {
-  const filters = ['All', 'Pending', 'In Progress', 'Completed', 'High Priority']
-  const highPriorityCount = tasks.filter(t => t.priority === 'High' && t.status !== 'Completed').length
-  const completedCount = tasks.filter(t => t.status === 'Completed').length
-  const colorOf = (name: string) => subjects.find(s => s.name === name)?.color ?? '#7467f0'
-
-  return (
-    <>
-      <PageHeading
-        eyebrow="STAY ON TRACK"
-        title="Tasks & assignments"
-        description="One focused task at a time. You've got this."
-        action={<button className="button button-primary" onClick={onAdd}><Plus size={17} /> Add task</button>}
-      />
-
-      <div className="task-summary-row">
-        <div className="task-mini-stat">
-          <span className="mini-stat-icon purple"><CheckCircle2 size={17} /></span>
-          <span><strong>{tasks.length} tasks</strong><small>across your subjects</small></span>
-        </div>
-        <div className="task-mini-stat">
-          <span className="mini-stat-icon orange"><Flame size={17} /></span>
-          <span><strong>{highPriorityCount} high priority</strong><small>need your attention</small></span>
-        </div>
-        <div className="task-mini-stat">
-          <span className="mini-stat-icon green"><Clock3 size={17} /></span>
-          <span><strong>{completedCount} completed</strong><small>great work so far</small></span>
-        </div>
-      </div>
-
-      <section className="panel task-table-panel">
-        <div className="task-toolbar">
-          <div className="filter-tabs">
-            {filters.map(f => (
-              <button key={f} className={filter === f ? 'selected' : ''} onClick={() => setFilter(f)}>
-                {f}{f === 'All' && <span>{tasks.length}</span>}
-              </button>
-            ))}
-          </div>
-          <label className="table-search">
-            <Search size={15} />
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search tasks" />
-          </label>
-        </div>
-
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Task</th>
-                <th>Subject</th>
-                <th>Type</th>
-                <th>Deadline</th>
-                <th>Priority</th>
-                <th>Est. hours</th>
-                <th>Status</th>
-                <th aria-label="Action" />
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.map(task => {
-                const done = task.status === 'Completed'
-                return (
-                  <tr key={task.id} className={done ? 'row-complete' : ''}>
-                    <td>
-                      <button
-                        className={`task-check ${done ? 'checked' : ''}`}
-                        onClick={() => onComplete(task.id)}
-                        aria-label={`${done ? 'Mark incomplete' : 'Complete'} ${task.title}`}
-                      >
-                        {done ? <Check size={13} /> : <Circle size={17} />}
-                      </button>
-                      <strong>{task.title}</strong>
-                    </td>
-                    <td><span className="table-subject"><i style={{ background: colorOf(task.subject) }} />{task.subject}</span></td>
-                    <td>{task.type}</td>
-                    <td className="deadline-cell">{task.deadline}</td>
-                    <td><span className={`priority priority-${task.priority.toLowerCase()}`}><i />{task.priority}</span></td>
-                    <td>{task.hours}h</td>
-                    <td><span className={`status status-${task.status.toLowerCase().replace(' ', '-')}`}>{task.status}</span></td>
-                    <td><button className="dots-button" aria-label={`More options for ${task.title}`}><MoreHorizontal size={18} /></button></td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-
-          {tasks.length === 0 && (
-            <div className="empty-state">
-              <div className="empty-icon"><CheckCircle2 size={24} /></div>
-              <strong>All clear for now</strong>
-              <p>No tasks match this view. Add a task or try another filter.</p>
-            </div>
-          )}
-        </div>
-
-        <div className="table-footer">
-          <span>Showing <strong>{tasks.length}</strong> tasks</span>
-          <span>Last updated just now</span>
-        </div>
-      </section>
-    </>
-  )
-}
-
-function Timetable({
-  week,
-  setWeek,
-  onGenerate,
-  generating,
-}: {
-  week: number
-  setWeek: (n: number) => void
-  onGenerate: () => void
-  generating: boolean
-}) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-  const timeSlots = ['8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM', '10 PM']
-  const schedule = [
-    { day: 0, start: 1, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
-    { day: 0, start: 5, span: 2, title: 'Math Problems', color: '#3b82f6', pale: '#eff6ff' },
-    { day: 1, start: 2, span: 2, title: 'DBMS Revision', color: '#0d9488', pale: '#f0fdfa' },
-    { day: 1, start: 6, span: 2, title: 'Web Project', color: '#ec4899', pale: '#fdf2f8' },
-    { day: 2, start: 1, span: 2, title: 'OS Notes', color: '#f59e0b', pale: '#fffbeb' },
-    { day: 2, start: 4, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
-    { day: 3, start: 2, span: 2, title: 'Math Problems', color: '#3b82f6', pale: '#eff6ff' },
-    { day: 3, start: 5, span: 2, title: 'DBMS Revision', color: '#0d9488', pale: '#f0fdfa' },
-    { day: 4, start: 1, span: 2, title: 'Web Project', color: '#ec4899', pale: '#fdf2f8' },
-    { day: 4, start: 4, span: 2, title: 'OS Notes', color: '#f59e0b', pale: '#fffbeb' },
-    { day: 5, start: 2, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
-    { day: 6, start: 5, span: 2, title: 'Weekly Review', color: '#64748b', pale: '#f1f5f9' },
-  ]
-
-  return (
-    <>
-      <PageHeading
-        eyebrow="MAKE TIME FOR WHAT MATTERS"
-        title="Your timetable"
-        description="A balanced week, built around your goals."
-        action={
-          <button className="button button-primary" onClick={onGenerate} disabled={generating}>
-            {generating ? <span className="spinner" /> : <Sparkles size={17} />}
-            {generating ? 'Generating...' : 'Generate schedule'}
-          </button>
-        }
-      />
-
-      <section className="panel timetable-panel">
-        <div className="timetable-toolbar">
-          <div className="week-nav">
-            <button className="icon-button" onClick={() => setWeek(week - 1)} aria-label="Previous week"><ChevronLeft size={18} /></button>
-            <strong>{week === 0 ? 'Nov 24 – 30, 2026' : `Week ${week > 0 ? '+' : ''}${week} · Nov 24, 2026`}</strong>
-            <button className="icon-button" onClick={() => setWeek(week + 1)} aria-label="Next week"><ChevronRight size={18} /></button>
-            <button className="button button-quiet today-button" onClick={() => setWeek(0)}>Today</button>
-          </div>
-          <div className="timetable-caption"><span className="live-dot" /> Your plan at a glance</div>
-        </div>
-
-        <div className="timetable-scroll">
-          <div className="timetable-grid">
-            <div className="time-header">GMT-5</div>
-            {days.map((day, i) => (
-              <div className={`day-header ${i === 4 && week === 0 ? 'day-today' : ''}`} key={day}>
-                <span>{day}</span>
-                <strong>{24 + i}</strong>
-              </div>
-            ))}
-
-            {timeSlots.map((time, row) => (
-              <div className="time-row" key={time}>
-                <div className="time-slot">{time}</div>
-                {days.map((day, col) => (
-                  <div className="timetable-cell" key={`${time}-${day}`}>
-                    <span className="cell-rule" />
-                    {schedule
-                      .filter(b => b.day === col && b.start === row)
-                      .map(b => (
-                        <button
-                          className="study-block"
-                          key={`${b.title}-${b.day}`}
-                          style={{ '--block-color': b.color, '--block-pale': b.pale, '--block-span': b.span } as React.CSSProperties}
-                        >
-                          <strong>{b.title}</strong>
-                          <span>{time} · 90 min</span>
-                        </button>
-                      ))}
+              {/* Dashboard Illustration: Focus Timer */}
+              <div className="feature-mock-illustration">
+                <div className="mock-timer-card">
+                  <div className="timer-ring-mock">
+                    <div className="timer-inner">
+                      <strong>{activeTimerMode === 'pomodoro' ? '25:00' : '01:42:15'}</strong>
+                      <span>Focusing on Algorithms</span>
+                    </div>
                   </div>
-                ))}
+                  <div className="timer-controls-mock">
+                    <span className="btn-timer-action">▶ Start Session</span>
+                    <span className="btn-timer-quiet">Skip Break</span>
+                  </div>
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
 
-        <div className="timetable-legend">
-          <strong>Subjects</strong>
-          {DEFAULT_SUBJECTS.map(s => (
-            <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>
-          ))}
+            {/* Feature 3: Friend Accountability */}
+            <div className="st-feature-card">
+              <div className="feature-text-block">
+                <span className="feature-step-num">03</span>
+                <h3>Friend Accountability & Streaks</h3>
+                <p>
+                  Studying is easier together. See when your friends are studying, share streak
+                  milestones, and keep each other accountable during tough exam weeks without
+                  toxic pressure.
+                </p>
+                <ul className="feature-checklist">
+                  <li>
+                    <Check size={14} className="text-emerald" /> Live study status badges
+                  </li>
+                  <li>
+                    <Check size={14} className="text-emerald" /> Shared streaks & weekly milestones
+                  </li>
+                </ul>
+              </div>
+
+              {/* Dashboard Illustration: Friends Feed */}
+              <div className="feature-mock-illustration">
+                <div className="mock-friends-feed">
+                  <div className="feed-header">
+                    <strong>Study Circle Activity</strong>
+                    <span className="live-dot-green">● 3 studying</span>
+                  </div>
+                  <div className="feed-row">
+                    <div className="friend-badge b1">AK</div>
+                    <div className="feed-meta">
+                      <strong>Alex Kim</strong>
+                      <span>Operating Systems · 45m focused</span>
+                    </div>
+                    <span className="streak-tag">14d 🔥</span>
+                  </div>
+                  <div className="feed-row">
+                    <div className="friend-badge b2">MK</div>
+                    <div className="feed-meta">
+                      <strong>Maya Patel</strong>
+                      <span>Database Systems · Pomodoro 2/4</span>
+                    </div>
+                    <span className="streak-tag">9d 🔥</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Feature 4: Exam Readiness */}
+            <div className="st-feature-card">
+              <div className="feature-text-block">
+                <span className="feature-step-num">04</span>
+                <h3>Exam Countdown & Pacing Readiness</h3>
+                <p>
+                  Set your midterm and final exam dates with target hours. Study-Track computes
+                  exactly how many hours per week you need per subject, so you never get caught
+                  cramming at 3 AM.
+                </p>
+                <ul className="feature-checklist">
+                  <li>
+                    <Check size={14} className="text-emerald" /> Dynamic weekly hours pacing
+                  </li>
+                  <li>
+                    <Check size={14} className="text-emerald" /> Countdown alerts for high-weight tests
+                  </li>
+                </ul>
+              </div>
+
+              {/* Dashboard Illustration: Exam Card */}
+              <div className="feature-mock-illustration">
+                <div className="mock-exam-card">
+                  <div className="exam-card-head">
+                    <div>
+                      <span className="exam-subject-tag">DATABASE SYSTEMS</span>
+                      <h4>Final Exam · Dec 16</h4>
+                    </div>
+                    <div className="countdown-box">
+                      <strong>18</strong>
+                      <small>Days left</small>
+                    </div>
+                  </div>
+                  <div className="pacing-track-area">
+                    <div className="pacing-label">
+                      <span>Course Prep Target</span>
+                      <strong>32 / 40 hrs (80%)</strong>
+                    </div>
+                    <div className="stat-progress-bar">
+                      <div className="progress-fill emerald" style={{ width: '80%' }} />
+                    </div>
+                    <div className="pacing-sub">
+                      <span>Pacing status:</span>
+                      <strong className="text-emerald">On Track (4.5h/week needed)</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Feature 5: Monthly Progress & Deficit Alerts */}
+            <div className="st-feature-card full-span">
+              <div className="feature-text-block">
+                <span className="feature-step-num">05</span>
+                <h3>Monthly Analytics & Deficit Alerts</h3>
+                <p>
+                  Get clear breakdowns of your study habits. Spot neglected subjects before they
+                  hurt your grade, discover your peak focus times, and celebrate your monthly wins.
+                </p>
+              </div>
+
+              {/* Dashboard Illustration: Analytics Chart */}
+              <div className="feature-mock-illustration chart-span">
+                <div className="mock-analytics-grid">
+                  <div className="analytics-summary">
+                    <span className="analytics-eyebrow">THIS MONTH</span>
+                    <strong>112.5 hrs</strong>
+                    <span className="trend-good">+14.2% vs last month</span>
+                  </div>
+
+                  <div className="analytics-bars-mock">
+                    <div className="bar-col">
+                      <div className="bar-fill" style={{ height: '78%' }} />
+                      <span>CS 301</span>
+                    </div>
+                    <div className="bar-col">
+                      <div className="bar-fill emerald" style={{ height: '62%' }} />
+                      <span>DBMS</span>
+                    </div>
+                    <div className="bar-col">
+                      <div className="bar-fill amber" style={{ height: '48%' }} />
+                      <span>OS</span>
+                    </div>
+                    <div className="bar-col">
+                      <div className="bar-fill rose" style={{ height: '88%' }} />
+                      <span>Web Dev</span>
+                    </div>
+                    <div className="bar-col">
+                      <div className="bar-fill cyan" style={{ height: '55%' }} />
+                      <span>Math</span>
+                    </div>
+                  </div>
+
+                  <div className="deficit-alert-box">
+                    <span className="alert-dot" />
+                    <div>
+                      <strong>Subject Balance Score: 94%</strong>
+                      <p>All core courses meet weekly minimum thresholds.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <div className="timetable-note">
-        <Zap size={17} />
-        <span><strong>Make room for breaks.</strong> Your schedule includes focused sessions with time to reset between subjects.</span>
-      </div>
-    </>
-  )
-}
-
-function Progress({
-  subjects,
-  tasks,
-  overall,
-  completed,
-}: {
-  subjects: Subject[]
-  tasks: Task[]
-  overall: number
-  completed: number
-}) {
-  const achievements = [
-    { icon: <Zap size={18} />, tone: 'badge-purple', title: 'First task completed', note: "You're off to a great start" },
-    { icon: <Flame size={18} />, tone: 'badge-orange', title: '5 hour study streak', note: 'Focused and consistent' },
-    { icon: <GraduationCap size={18} />, tone: 'badge-green', title: 'Exam ready', note: "Prepared for what's next" },
-  ]
-
-  return (
-    <>
-      <PageHeading
-        eyebrow="YOUR MOMENTUM"
-        title="Progress & wins"
-        description="Look how far you've come. Keep that energy going."
-      />
-
-      <div className="progress-overview">
-        <section className="panel overall-card">
-          <div className="panel-heading">
-            <div><h2>Semester progress</h2><p>You&apos;re making steady progress</p></div>
-            <span className="positive-pill"><TrendingUp size={13} /> +8.2%</span>
+      {/* 5. PRICING SECTION (Clean, Student-Centric Tiers) */}
+      <section id="pricing" className="st-pricing-section">
+        <div className="st-container">
+          <div className="st-section-header">
+            <span className="st-section-tag">Simple Pricing</span>
+            <h2 className="st-section-title">Free for students. Always.</h2>
+            <p className="st-section-sub">
+              Enjoy all core planning, timetable sync, and focus tracking features completely free.
+              Upgrade only if you want deep analytics and AI recommendations.
+            </p>
           </div>
-          <div className="overall-content">
-            <div className="progress-ring" style={{ '--progress': `${overall}%` } as React.CSSProperties}>
-              <div><strong>{overall}%</strong><span>complete</span></div>
+
+          <div className="st-pricing-grid">
+            {/* Tier 1: Free Forever */}
+            <div className="st-pricing-card featured-free">
+              <div className="pricing-badge">Popular with Students</div>
+              <h3>Free Forever</h3>
+              <p>Everything you need to master your semester timetable and daily study schedule.</p>
+              <div className="price-tag">
+                <span className="amount">$0</span>
+                <span className="period">/ forever</span>
+              </div>
+              <ul className="pricing-features">
+                <li>
+                  <Check size={16} className="text-emerald" /> Full weekly planner & calendar
+                </li>
+                <li>
+                  <Check size={16} className="text-emerald" /> University timetable ICS import
+                </li>
+                <li>
+                  <Check size={16} className="text-emerald" /> Focus timer (Pomodoro & stopwatch)
+                </li>
+                <li>
+                  <Check size={16} className="text-emerald" /> Study streaks & session logging
+                </li>
+                <li>
+                  <Check size={16} className="text-emerald" /> Friend accountability & activity
+                </li>
+              </ul>
+              <a href="#signup" className="st-btn-primary full-width">
+                Get Started Free
+              </a>
+              <span className="pricing-subtext">No credit card required</span>
             </div>
-            <div className="overall-details">
-              <span className="eyebrow">YOUR CURRENT PACE</span>
-              <h3>Looking good, Rahul.</h3>
-              <p>At this pace, you&apos;re on track to reach your semester goals.</p>
-              <div className="detail-line">
-                <span><i className="detail-dot indigo" />Study hours completed</span>
-                <strong>18.5 <small>/ 32 hrs</small></strong>
+
+            {/* Tier 2: Premium Semester Pass */}
+            <div className="st-pricing-card">
+              <h3>Semester Pass</h3>
+              <p>Advanced course pacing, deficit alerts, and AI exam planning for ambitious students.</p>
+              <div className="price-tag">
+                <span className="amount">$9.99</span>
+                <span className="period">/ 90-day pass</span>
               </div>
-              <div className="detail-line">
-                <span><i className="detail-dot green-dot" />Tasks completed</span>
-                <strong>{completed + 12} <small>/ {tasks.length + 15}</small></strong>
-              </div>
+              <ul className="pricing-features">
+                <li>
+                  <Check size={16} className="text-indigo" /> <strong>All Free features</strong>
+                </li>
+                <li>
+                  <Check size={16} className="text-indigo" /> Advanced exam countdown & pacing
+                </li>
+                <li>
+                  <Check size={16} className="text-indigo" /> Subject deficit & neglect warnings
+                </li>
+                <li>
+                  <Check size={16} className="text-indigo" /> AI study schedule recommendations
+                </li>
+                <li>
+                  <Check size={16} className="text-indigo" /> Priority cross-device cloud sync
+                </li>
+              </ul>
+              <a href="#signup" className="st-btn-outline full-width">
+                Start 14-Day Free Trial
+              </a>
+              <span className="pricing-subtext">One-time payment • No auto-renewal</span>
             </div>
           </div>
-        </section>
-
-        <section className="streak-card">
-          <div className="streak-icon"><Flame size={23} /></div>
-          <span className="eyebrow">KEEP THE MOMENTUM</span>
-          <strong>7 day streak</strong>
-          <p>You&apos;ve studied every day this week. Amazing consistency!</p>
-          <div className="streak-days">
-            {DAY_LETTERS.map((day, i) => (
-              <div key={`${day}-${i}`} className={i < 5 ? 'streak-done' : ''}>
-                <span>{day}</span>
-                <i>{i < 5 ? <Check size={12} /> : <Circle size={12} />}</i>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <div className="progress-lower">
-        <section className="panel">
-          <div className="panel-heading">
-            <div><h2>Subject mastery</h2><p>How each course is coming along</p></div>
-          </div>
-          <div className="mastery-list">
-            {subjects.map(s => (
-              <div className="mastery-row" key={s.name}>
-                <div className="mastery-title">
-                  <span className="subject-dot" style={{ background: s.color }} />
-                  <strong>{s.name}</strong>
-                  <span>{s.progress}%</span>
-                </div>
-                <div className="progress-track"><span style={{ width: `${s.progress}%`, background: s.color }} /></div>
-                <div className="mastery-hint">
-                  {s.progress > 75 ? 'Excellent progress' : s.progress > 55 ? 'Steady progress' : 'Room to grow'}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="panel achievements-panel">
-          <div className="panel-heading">
-            <div><h2>Your achievements</h2><p>Little milestones, big motivation</p></div>
-            <span className="achievement-count">3 earned</span>
-          </div>
-          <div className="achievement-list">
-            {achievements.map(item => (
-              <div className="achievement-item" key={item.title}>
-                <div className={`achievement-badge ${item.tone}`}>{item.icon}</div>
-                <div><strong>{item.title}</strong><span>{item.note}</span></div>
-                <CheckCircle2 size={17} className="earned-check" />
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-    </>
-  )
-}
-
-function SettingsPage({
-  prefs,
-  onUpdate,
-  onReset,
-}: {
-  prefs: Prefs
-  onUpdate: <K extends keyof Prefs>(key: K, value: Prefs[K]) => void
-  onReset: () => void
-}) {
-  const selectFields = [
-    { key: 'studyDuration' as const, label: 'Preferred study duration', hint: 'Length of each focused study session', options: [25, 50, 60, 90], unit: 'minutes' },
-    { key: 'breakDuration' as const, label: 'Break duration', hint: 'Time to recharge between sessions', options: [5, 10, 15, 20], unit: 'minutes' },
-    { key: 'dailyTarget' as const, label: 'Daily study target', hint: 'How many hours you aim for each day', options: [2, 3, 4, 5, 6], unit: 'hours' },
-  ]
-
-  return (
-    <>
-      <PageHeading eyebrow="MAKE IT YOURS" title="Settings" description="A study space that works the way you do." />
-
-      <div className="settings-layout">
-        <div className="settings-main">
-          <section className="panel profile-settings">
-            <div className="panel-heading">
-              <div><h2>Your profile</h2><p>Your personal study space</p></div>
-              <button className="button button-quiet small-button">Edit profile</button>
-            </div>
-            <div className="profile-info">
-              <div className="profile-avatar">R</div>
-              <div>
-                <h3>Rahul Sharma</h3>
-                <span>rahul.student@example.com</span>
-                <div className="course-pill"><GraduationCap size={14} />B.Sc. Computer Science · Year 3</div>
-              </div>
-            </div>
-          </section>
-
-          <section className="panel preferences-panel">
-            <div className="panel-heading">
-              <div><h2>Study preferences</h2><p>Set a rhythm that feels right for you</p></div>
-            </div>
-            {selectFields.map(field => (
-              <div className="preference-row" key={field.key}>
-                <div><strong>{field.label}</strong><span>{field.hint}</span></div>
-                <label className="select-wrap">
-                  <select value={prefs[field.key]} onChange={e => onUpdate(field.key, Number(e.target.value))}>
-                    {field.options.map(n => <option key={n} value={n}>{n} {field.unit}</option>)}
-                  </select>
-                  <ChevronDown size={14} />
-                </label>
-              </div>
-            ))}
-          </section>
-
-          <section className="panel appearance-panel">
-            <div className="panel-heading">
-              <div><h2>Appearance</h2><p>Choose a look that feels comfortable</p></div>
-            </div>
-            <div className="preference-row">
-              <div><strong>Dark mode</strong><span>Give your eyes a break in low light</span></div>
-              <button
-                className={`toggle ${prefs.dark ? 'toggle-on' : ''}`}
-                role="switch"
-                aria-checked={prefs.dark}
-                aria-label="Toggle dark mode"
-                onClick={() => onUpdate('dark', !prefs.dark)}
-              >
-                <i />
-              </button>
-            </div>
-          </section>
-
-          <section className="panel danger-panel">
-            <div>
-              <h2>Reset demo data</h2>
-              <p>Restore your subjects and tasks to their original sample data.</p>
-            </div>
-            <button className="button button-danger" onClick={onReset}>Reset demo data</button>
-          </section>
         </div>
-
-        <aside className="settings-aside">
-          <div className="settings-tip">
-            <div className="tip-spark"><Sparkles size={18} /></div>
-            <h3>Make it yours</h3>
-            <p>Your preferences are saved automatically, so your study space is always ready when you are.</p>
-            <div className="tip-foot"><CheckCircle2 size={15} />Saved on this device</div>
-          </div>
-          <div className="version-card">
-            <div className="brand-mark small-mark"><Command size={14} /></div>
-            <div><strong>StudyFlow</strong><span>Student edition · v1.0</span></div>
-          </div>
-        </aside>
-      </div>
-    </>
-  )
-}
-
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="modal-overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div className="modal-heading">
-          <div>
-            <span className="eyebrow">STUDYFLOW PLANNER</span>
-            <h2 id="modal-title">{title}</h2>
-          </div>
-          <button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={19} /></button>
-        </div>
-        {children}
       </section>
+
+      {/* 6. CLOSING CALL TO ACTION */}
+      <section id="signup" className="st-closing-cta">
+        <div className="st-container">
+          <div className="st-cta-card">
+            <div className="st-cta-glow" />
+            <span className="st-cta-chip">Get Started Today</span>
+            <h2 className="st-cta-headline">Ready to take control of your study week?</h2>
+            <p className="st-cta-subhead">
+              Join thousands of students who traded study stress for structured progress. Set up
+              your timetable in under two minutes.
+            </p>
+
+            <div className="st-cta-buttons">
+              <a href="#" className="st-btn-primary st-btn-lg">
+                <span>Sign Up for Free</span>
+                <ArrowRight size={17} />
+              </a>
+              <a href="#planner-preview" className="st-btn-ghost-dark st-btn-lg">
+                View Sample Timetable
+              </a>
+            </div>
+
+            <div className="st-cta-reassurance">
+              <span>✓ Free forever basic features</span>
+              <span>✓ No credit card required</span>
+              <span>✓ Works on Web, Mac & Windows</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 7. FOOTER */}
+      <footer className="st-footer">
+        <div className="st-container st-footer-grid">
+          <div className="st-footer-brand-col">
+            <a href="#" className="st-brand">
+              <span className="st-brand-logo">
+                <CalendarDays size={18} strokeWidth={2.4} />
+              </span>
+              <span className="st-brand-name">
+                Study<span className="st-brand-accent">-Track</span>
+              </span>
+            </a>
+            <p className="st-footer-desc">
+              The smart study planner and focus tracker designed to help students stop guessing and
+              start making steady progress every semester.
+            </p>
+            <div className="st-footer-apps">
+              <span className="app-badge">
+                <Laptop size={14} /> Web, macOS & Windows
+              </span>
+            </div>
+          </div>
+
+          <div className="st-footer-links-col">
+            <h4>Product</h4>
+            <a href="#planner-preview">Weekly Planner</a>
+            <a href="#features">Timetable Sync</a>
+            <a href="#features">Focus Timer</a>
+            <a href="#features">Friend Accountability</a>
+            <a href="#features">Exam Readiness</a>
+          </div>
+
+          <div className="st-footer-links-col">
+            <h4>Pricing & Plans</h4>
+            <a href="#pricing">Free Forever</a>
+            <a href="#pricing">Semester Pass</a>
+            <a href="#pricing">Student Discounts</a>
+            <a href="#pricing">Enterprise & Campus</a>
+          </div>
+
+          <div className="st-footer-links-col">
+            <h4>Resources & Help</h4>
+            <a href="#">Help Center</a>
+            <a href="#">How to Import ICS</a>
+            <a href="#">Pomodoro Technique</a>
+            <a href="#">Student Blog</a>
+            <a href="#">Community Discord</a>
+          </div>
+
+          <div className="st-footer-links-col">
+            <h4>Legal</h4>
+            <a href="#">Privacy Policy</a>
+            <a href="#">Terms of Service</a>
+            <a href="#">Security</a>
+            <a href="#">Contact Us</a>
+          </div>
+        </div>
+
+        <div className="st-container st-footer-bottom">
+          <p>© 2026 Study-Track. All rights reserved. Recreated visual mockup for educational reference.</p>
+          <div className="st-footer-bottom-links">
+            <a href="#">Privacy</a>
+            <span>•</span>
+            <a href="#">Terms</a>
+            <span>•</span>
+            <a href="#">Cookies</a>
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }

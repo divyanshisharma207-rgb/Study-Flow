@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'StudyFlow — Smart Student Study Planner',
-  description: 'Plan your study sessions, organize assignments, and make steady progress with StudyFlow.',
+  title: 'Study-Track — Free Study Planner & Study Tracker for Students',
+  description: 'Stop guessing. Start tracking. Import your timetable, track focused study hours, and stay accountable with Study-Track.',
   icons: {
     icon: [
       {
