@@ -158,24 +158,6 @@ export default function StudyTrackLandingPage() {
 
           {/* Large Desktop Planner Frame */}
           <div className="st-planner-frame">
-            {/* Window Topbar */}
-            <div className="st-window-topbar">
-              <div className="st-window-dots">
-                <span className="dot dot-red" />
-                <span className="dot dot-amber" />
-                <span className="dot dot-green" />
-              </div>
-
-              <div className="st-window-title">
-                <span>Study-Track · Week 8: Fall Semester 2026</span>
-              </div>
-
-              <div className="st-window-actions">
-                <span className="live-status-pill">
-                  <span className="live-pulse" /> Live Syncing
-                </span>
-              </div>
-            </div>
 
             {/* App Internal Toolbar */}
             <div className="st-planner-toolbar">
