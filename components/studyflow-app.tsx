@@ -27,6 +27,13 @@ import {
   BrainCircuit,
   BarChart3,
   Calendar,
+  Moon,
+  Sun,
+  Maximize2,
+  Minimize2,
+  Printer,
+  Download,
+  Smartphone,
 } from 'lucide-react'
 import type {
   DashboardPayload,
@@ -99,6 +106,15 @@ export default function StudyTrackLandingPage() {
   const [timerSeconds, setTimerSeconds] = useState(25 * 60)
   const [timerSubject, setTimerSubject] = useState('DSA & Algorithms')
 
+  // Dark mode, Focus Mode, PWA & Google Calendar Sync
+  const [darkMode, setDarkMode] = useState(false)
+  const [focusMode, setFocusMode] = useState(false)
+  const [focusTaskId, setFocusTaskId] = useState('')
+  const [googleModalOpen, setGoogleModalOpen] = useState(false)
+  const [googleEmail, setGoogleEmail] = useState('student@gmail.com')
+  const [googleBusy, setGoogleBusy] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void> } | null>(null)
+
   const [toast, setToast] = useState<{ text: string; type?: 'ok' | 'err' } | null>(null)
   const [authModal, setAuthModal] = useState<{
     open: boolean
@@ -165,6 +181,93 @@ export default function StudyTrackLandingPage() {
     fetchDashboard(weekOffset)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekOffset])
+
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('studytrack-theme')
+      if (savedTheme === 'dark') setDarkMode(true)
+    } catch {
+      // ignore
+    }
+
+    if (typeof window !== 'undefined') {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {})
+      }
+      const onBeforeInstall = (e: Event) => {
+        e.preventDefault()
+        setInstallPrompt(e as unknown as { prompt: () => Promise<void> })
+      }
+      window.addEventListener('beforeinstallprompt', onBeforeInstall)
+      return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall)
+    }
+  }, [])
+
+  const toggleDarkMode = () => {
+    setDarkMode(prev => {
+      const next = !prev
+      try {
+        localStorage.setItem('studytrack-theme', next ? 'dark' : 'light')
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }
+
+  const handleInstallPwa = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt()
+      setInstallPrompt(null)
+      return
+    }
+    openInfo(
+      'Install Study-Track App (PWA)',
+      'On Chrome/Edge: click the Install icon in the address bar. On iOS Safari: tap Share → "Add to Home Screen". Study-Track runs offline-ready as an installable app!'
+    )
+  }
+
+  const handleExportPdf = () => {
+    setWorkspaceTab('calendar')
+    window.setTimeout(() => {
+      window.print()
+    }, 150)
+  }
+
+  const handleGoogleSync = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setGoogleBusy(true)
+    try {
+      const res = await fetch('/api/timetable/google-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ calendarEmail: googleEmail, weekOffset }),
+      })
+      const data = await res.json()
+      if (!res.ok) return notify(data.error || 'Google sync failed', 'err')
+      notify(data.message)
+      setGoogleModalOpen(false)
+      await fetchDashboard(weekOffset)
+    } catch {
+      notify('Google Calendar sync failed.', 'err')
+    } finally {
+      setGoogleBusy(false)
+    }
+  }
+
+  const handleCompleteFocusTask = async () => {
+    const activeTask =
+      tasks.find(t => t.id === focusTaskId) || tasks.find(t => t.status !== 'done')
+    if (activeTask) {
+      await fetch('/api/tasks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: activeTask.id, status: 'done' }),
+      })
+    }
+    await logTimerToBackend()
+    setFocusMode(false)
+  }
 
   useEffect(() => {
     if (!timerRunning) return
@@ -496,7 +599,7 @@ export default function StudyTrackLandingPage() {
   }
 
   return (
-    <div className="studytrack-site">
+    <div className={`studytrack-site ${darkMode ? 'dark-mode' : ''}`}>
       {/* 1. NAVIGATION BAR */}
       <header className="st-navbar">
         <div className="st-nav-container">
@@ -531,6 +634,33 @@ export default function StudyTrackLandingPage() {
           </nav>
 
           <div className="st-nav-actions">
+            <button
+              type="button"
+              className="st-icon-pill-btn"
+              onClick={toggleDarkMode}
+              title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label="Toggle Dark Mode"
+            >
+              {darkMode ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+            <button
+              type="button"
+              className="st-icon-pill-btn"
+              onClick={() => setFocusMode(true)}
+              title="Enter Distraction-Free Focus Mode"
+            >
+              <Maximize2 size={14} />
+              <span className="hide-sm">Focus</span>
+            </button>
+            <button
+              type="button"
+              className="st-icon-pill-btn"
+              onClick={handleInstallPwa}
+              title="Install as App (PWA)"
+            >
+              <Smartphone size={14} />
+              <span className="hide-sm">Install</span>
+            </button>
             {user ? (
               <>
                 <span className="st-user-pill">
@@ -883,12 +1013,38 @@ export default function StudyTrackLandingPage() {
                     </button>
                   </div>
 
-                  <button
-                    className="st-btn-small-primary"
-                    onClick={() => setSessionModalOpen(true)}
-                  >
-                    + Log Study Session
-                  </button>
+                  <div className="cal-action-group">
+                    <button
+                      type="button"
+                      className="st-btn-outline-sm"
+                      onClick={() => setGoogleModalOpen(true)}
+                      title="Sync with Google Calendar"
+                    >
+                      <Calendar size={13} /> Google Sync
+                    </button>
+                    <button
+                      type="button"
+                      className="st-btn-outline-sm"
+                      onClick={handleExportPdf}
+                      title="Export Timetable as PDF"
+                    >
+                      <Printer size={13} /> Export PDF
+                    </button>
+                    <button
+                      type="button"
+                      className="st-btn-outline-sm"
+                      onClick={() => setFocusMode(true)}
+                      title="Hide everything except current task"
+                    >
+                      <Maximize2 size={13} /> Focus Mode
+                    </button>
+                    <button
+                      className="st-btn-small-primary"
+                      onClick={() => setSessionModalOpen(true)}
+                    >
+                      + Log Study Session
+                    </button>
+                  </div>
                 </div>
 
                 <div className="st-calendar-scroll-wrap">
@@ -1893,6 +2049,113 @@ export default function StudyTrackLandingPage() {
                 </button>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* GOOGLE CALENDAR SYNC MODAL */}
+      {googleModalOpen && (
+        <div className="st-modal-backdrop" onClick={() => setGoogleModalOpen(false)}>
+          <div className="st-modal-card" onClick={e => e.stopPropagation()}>
+            <div className="st-modal-head">
+              <h3>Google Calendar Sync</h3>
+              <button
+                type="button"
+                className="st-modal-close"
+                onClick={() => setGoogleModalOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="st-modal-body-text">
+              Import events from your Google Calendar into Study-Track or download your weekly
+              timetable as an <code>.ics</code> file to import directly into Google Calendar.
+            </p>
+            <form className="st-modal-form" onSubmit={handleGoogleSync}>
+              <label>
+                Google Account Email
+                <input
+                  type="email"
+                  required
+                  value={googleEmail}
+                  onChange={e => setGoogleEmail(e.target.value)}
+                  placeholder="student@gmail.com"
+                />
+              </label>
+              <button type="submit" className="st-btn-primary full-width" disabled={googleBusy}>
+                {googleBusy ? 'Syncing...' : 'Sync Events from Google Calendar'}
+              </button>
+              <a
+                href="/api/timetable/export-ics"
+                download="study-track-timetable.ics"
+                className="st-btn-outline full-width"
+                style={{ justifyContent: 'center' }}
+              >
+                <Download size={15} /> Download .ICS for Google Calendar
+              </a>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DISTRACTION-FREE FOCUS MODE OVERLAY */}
+      {focusMode && (
+        <div className="st-focus-overlay">
+          <div className="st-focus-card">
+            <div className="st-focus-top">
+              <span className="ws-pill">DISTRACTION-FREE FOCUS MODE</span>
+              <button
+                type="button"
+                className="st-icon-pill-btn"
+                onClick={() => setFocusMode(false)}
+              >
+                <Minimize2 size={14} /> Exit Focus Mode
+              </button>
+            </div>
+
+            <div className="st-focus-task-picker">
+              <label>Current Task:</label>
+              <select
+                value={focusTaskId || tasks.find(t => t.status !== 'done')?.id || ''}
+                onChange={e => setFocusTaskId(e.target.value)}
+              >
+                {tasks.filter(t => t.status !== 'done').map(t => (
+                  <option key={t.id} value={t.id}>
+                    {t.title} ({t.subject} · Due {t.deadline})
+                  </option>
+                ))}
+                {tasks.filter(t => t.status !== 'done').length === 0 && (
+                  <option value="">Deep Focus Study Block</option>
+                )}
+              </select>
+            </div>
+
+            <div className="st-focus-clock">{formatClock(timerSeconds)}</div>
+
+            <div className="st-focus-actions">
+              <button
+                type="button"
+                className="st-btn-primary st-btn-lg"
+                onClick={() => setTimerRunning(r => !r)}
+              >
+                {timerRunning ? (
+                  <>
+                    <Pause size={18} /> Pause Timer
+                  </>
+                ) : (
+                  <>
+                    <Play size={18} fill="currentColor" /> Start Focus
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                className="st-btn-outline st-btn-lg"
+                onClick={handleCompleteFocusTask}
+              >
+                <Check size={18} /> Complete Task & Log
+              </button>
+            </div>
           </div>
         </div>
       )}
