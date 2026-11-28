@@ -36,11 +36,11 @@ type Prefs = {
 }
 
 const DEFAULT_SUBJECTS: Subject[] = [
-  { name: 'Data Structures', color: '#7467f0', difficulty: 'Advanced', target: 8, progress: 72, exam: 'Dec 12, 2026' },
-  { name: 'Database Systems', color: '#26a69a', difficulty: 'Intermediate', target: 6, progress: 58, exam: 'Dec 16, 2026' },
-  { name: 'Operating Systems', color: '#f3a23b', difficulty: 'Advanced', target: 7, progress: 46, exam: 'Dec 19, 2026' },
-  { name: 'Web Development', color: '#e876a5', difficulty: 'Intermediate', target: 5, progress: 83, exam: 'Dec 22, 2026' },
-  { name: 'Mathematics', color: '#5595dc', difficulty: 'Advanced', target: 6, progress: 64, exam: 'Dec 27, 2026' },
+  { name: 'Data Structures', color: '#6366f1', difficulty: 'Advanced', target: 8, progress: 72, exam: 'Dec 12, 2026' },
+  { name: 'Database Systems', color: '#0d9488', difficulty: 'Intermediate', target: 6, progress: 58, exam: 'Dec 16, 2026' },
+  { name: 'Operating Systems', color: '#f59e0b', difficulty: 'Advanced', target: 7, progress: 46, exam: 'Dec 19, 2026' },
+  { name: 'Web Development', color: '#ec4899', difficulty: 'Intermediate', target: 5, progress: 83, exam: 'Dec 22, 2026' },
+  { name: 'Mathematics', color: '#3b82f6', difficulty: 'Advanced', target: 6, progress: 64, exam: 'Dec 27, 2026' },
 ]
 
 const DEFAULT_TASKS: Task[] = [
@@ -68,10 +68,10 @@ const NAV_ITEMS = [
 ]
 
 const SESSIONS = [
-  { time: '09:00', end: '10:30', title: 'DSA · Trees & graphs', note: 'Deep focus · 90 min', color: '#7467f0', icon: 'D' },
-  { time: '11:00', end: '12:00', title: 'Database Systems', note: 'Review normalization', color: '#26a69a', icon: 'DB' },
-  { time: '14:00', end: '15:30', title: 'Operating Systems', note: 'Process scheduling', color: '#f3a23b', icon: 'OS' },
-  { time: '16:00', end: '17:00', title: 'Web Development', note: 'Project sprint', color: '#e876a5', icon: 'W' },
+  { time: '09:00', end: '10:30', title: 'DSA · Trees & graphs', note: 'Deep focus · 90 min', color: '#6366f1', icon: 'D' },
+  { time: '11:00', end: '12:00', title: 'Database Systems', note: 'Review normalization', color: '#0d9488', icon: 'DB' },
+  { time: '14:00', end: '15:30', title: 'Operating Systems', note: 'Process scheduling', color: '#f59e0b', icon: 'OS' },
+  { time: '16:00', end: '17:00', title: 'Web Development', note: 'Project sprint', color: '#ec4899', icon: 'W' },
 ]
 
 const WEEK_HOURS = [3.5, 2.4, 4.3, 2.8, 3.7, 1.8, 0.9]
@@ -816,18 +816,18 @@ function Timetable({
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
   const timeSlots = ['8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM', '10 PM']
   const schedule = [
-    { day: 0, start: 1, span: 2, title: 'DSA Practice', color: '#7467f0', pale: '#f0edff' },
-    { day: 0, start: 5, span: 2, title: 'Math Problems', color: '#5595dc', pale: '#eaf3fd' },
-    { day: 1, start: 2, span: 2, title: 'DBMS Revision', color: '#26a69a', pale: '#e7f7f4' },
-    { day: 1, start: 6, span: 2, title: 'Web Project', color: '#e876a5', pale: '#fff0f5' },
-    { day: 2, start: 1, span: 2, title: 'OS Notes', color: '#f3a23b', pale: '#fff6e9' },
-    { day: 2, start: 4, span: 2, title: 'DSA Practice', color: '#7467f0', pale: '#f0edff' },
-    { day: 3, start: 2, span: 2, title: 'Math Problems', color: '#5595dc', pale: '#eaf3fd' },
-    { day: 3, start: 5, span: 2, title: 'DBMS Revision', color: '#26a69a', pale: '#e7f7f4' },
-    { day: 4, start: 1, span: 2, title: 'Web Project', color: '#e876a5', pale: '#fff0f5' },
-    { day: 4, start: 4, span: 2, title: 'OS Notes', color: '#f3a23b', pale: '#fff6e9' },
-    { day: 5, start: 2, span: 2, title: 'DSA Practice', color: '#7467f0', pale: '#f0edff' },
-    { day: 6, start: 5, span: 2, title: 'Weekly Review', color: '#8c9aa9', pale: '#f0f3f6' },
+    { day: 0, start: 1, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
+    { day: 0, start: 5, span: 2, title: 'Math Problems', color: '#3b82f6', pale: '#eff6ff' },
+    { day: 1, start: 2, span: 2, title: 'DBMS Revision', color: '#0d9488', pale: '#f0fdfa' },
+    { day: 1, start: 6, span: 2, title: 'Web Project', color: '#ec4899', pale: '#fdf2f8' },
+    { day: 2, start: 1, span: 2, title: 'OS Notes', color: '#f59e0b', pale: '#fffbeb' },
+    { day: 2, start: 4, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
+    { day: 3, start: 2, span: 2, title: 'Math Problems', color: '#3b82f6', pale: '#eff6ff' },
+    { day: 3, start: 5, span: 2, title: 'DBMS Revision', color: '#0d9488', pale: '#f0fdfa' },
+    { day: 4, start: 1, span: 2, title: 'Web Project', color: '#ec4899', pale: '#fdf2f8' },
+    { day: 4, start: 4, span: 2, title: 'OS Notes', color: '#f59e0b', pale: '#fffbeb' },
+    { day: 5, start: 2, span: 2, title: 'DSA Practice', color: '#6366f1', pale: '#eef2ff' },
+    { day: 6, start: 5, span: 2, title: 'Weekly Review', color: '#64748b', pale: '#f1f5f9' },
   ]
 
   return (
