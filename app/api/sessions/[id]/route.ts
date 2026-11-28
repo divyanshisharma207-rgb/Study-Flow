@@ -1,5 +1,6 @@
+import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
-import { readDb, writeDb } from '@/lib/server-db'
+import { getWorkspaceForToken, writeDb } from '@/lib/server-db'
 
 export async function PATCH(
   req: NextRequest,
@@ -8,24 +9,25 @@ export async function PATCH(
   try {
     const { id } = await context.params
     const body = await req.json()
-    const db = readDb()
-    const idx = db.sessions.findIndex(s => s.id === id)
+    const token = (await cookies()).get('studytrack_session')?.value
+    const { db, workspace } = getWorkspaceForToken(token)
+    const idx = workspace.sessions.findIndex(s => s.id === id)
 
     if (idx === -1) {
       return NextResponse.json({ error: 'Session not found.' }, { status: 404 })
     }
 
-    const existing = db.sessions[idx]
+    const existing = workspace.sessions[idx]
     const nextCompleted = typeof body.completed === 'boolean' ? body.completed : !existing.completed
 
     if (nextCompleted !== existing.completed) {
-      db.todayFocusBonusMinutes = Math.max(
+      workspace.todayFocusBonusMinutes = Math.max(
         0,
-        db.todayFocusBonusMinutes + (nextCompleted ? existing.durationMinutes : -existing.durationMinutes)
+        workspace.todayFocusBonusMinutes + (nextCompleted ? existing.durationMinutes : -existing.durationMinutes)
       )
     }
 
-    db.sessions[idx] = {
+    workspace.sessions[idx] = {
       ...existing,
       ...(body.title ? { title: String(body.title).trim() } : {}),
       ...(body.subtitle ? { subtitle: String(body.subtitle).trim() } : {}),
@@ -34,7 +36,7 @@ export async function PATCH(
     }
 
     writeDb(db)
-    return NextResponse.json({ session: db.sessions[idx] })
+    return NextResponse.json({ session: workspace.sessions[idx] })
   } catch {
     return NextResponse.json({ error: 'Failed to update session.' }, { status: 400 })
   }
@@ -45,16 +47,17 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params
-  const db = readDb()
-  const idx = db.sessions.findIndex(s => s.id === id)
+  const token = (await cookies()).get('studytrack_session')?.value
+  const { db, workspace } = getWorkspaceForToken(token)
+  const idx = workspace.sessions.findIndex(s => s.id === id)
 
   if (idx === -1) {
     return NextResponse.json({ error: 'Session not found.' }, { status: 404 })
   }
 
-  const [removed] = db.sessions.splice(idx, 1)
+  const [removed] = workspace.sessions.splice(idx, 1)
   if (removed.completed) {
-    db.todayFocusBonusMinutes = Math.max(0, db.todayFocusBonusMinutes - removed.durationMinutes)
+    workspace.todayFocusBonusMinutes = Math.max(0, workspace.todayFocusBonusMinutes - removed.durationMinutes)
   }
   writeDb(db)
 

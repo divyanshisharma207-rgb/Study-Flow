@@ -1,13 +1,14 @@
+import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
-import { readDb, writeDb } from '@/lib/server-db'
+import { getWorkspaceForToken, writeDb } from '@/lib/server-db'
 import type { SessionCategory, SessionColor, StudySession } from '@/lib/types'
 
 export async function GET(req: NextRequest) {
   const weekOffsetParam = req.nextUrl.searchParams.get('weekOffset')
   const weekOffset = Number.isFinite(Number(weekOffsetParam)) ? Number(weekOffsetParam) : 0
-  const db = readDb()
-  const sessions = db.sessions.filter(s => s.weekOffset === weekOffset)
-  return NextResponse.json({ sessions })
+  const token = (await cookies()).get('studytrack_session')?.value
+  const { workspace } = getWorkspaceForToken(token)
+  return NextResponse.json({ sessions: workspace.sessions.filter(s => s.weekOffset === weekOffset) })
 }
 
 export async function POST(req: NextRequest) {
@@ -16,6 +17,7 @@ export async function POST(req: NextRequest) {
     const {
       title,
       subtitle,
+      subject,
       category,
       color,
       weekOffset = 0,
@@ -29,13 +31,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Session title is required.' }, { status: 400 })
     }
 
-    const validCategory: SessionCategory = category === 'class' ? 'class' : 'study'
+    const validCategory: SessionCategory = category === 'class' ? 'class' : category === 'exam' ? 'exam' : 'study'
     const defaultColor: SessionColor = validCategory === 'class' ? 'class-indigo' : 'focus-emerald'
 
     const newSession: StudySession = {
       id: `ses-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       title: title.trim(),
       subtitle: (subtitle || `${durationMinutes}m`).trim(),
+      subject: subject || 'DSA & Algorithms',
       category: validCategory,
       color: color || defaultColor,
       weekOffset: Number(weekOffset) || 0,
@@ -47,10 +50,11 @@ export async function POST(req: NextRequest) {
       completed: Boolean(completed),
     }
 
-    const db = readDb()
-    db.sessions.push(newSession)
+    const token = (await cookies()).get('studytrack_session')?.value
+    const { db, workspace } = getWorkspaceForToken(token)
+    workspace.sessions.push(newSession)
     if (newSession.completed) {
-      db.todayFocusBonusMinutes += newSession.durationMinutes
+      workspace.todayFocusBonusMinutes += newSession.durationMinutes
     }
     writeDb(db)
 

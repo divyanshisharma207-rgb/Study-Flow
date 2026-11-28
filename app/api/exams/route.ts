@@ -1,29 +1,28 @@
+import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
-import { readDb, writeDb } from '@/lib/server-db'
+import { getWorkspaceForToken, writeDb } from '@/lib/server-db'
 
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json()
     const { examId = 'exam-1', addHours = 1 } = body as { examId?: string; addHours?: number }
-    const db = readDb()
+    const token = (await cookies()).get('studytrack_session')?.value
+    const { db, workspace } = getWorkspaceForToken(token)
 
-    const idx = db.exams.findIndex(e => e.id === examId)
+    const idx = workspace.exams.findIndex(e => e.id === examId)
     if (idx === -1) {
       return NextResponse.json({ error: 'Exam not found.' }, { status: 404 })
     }
 
-    const exam = db.exams[idx]
+    const exam = workspace.exams[idx]
     const nextHours = Math.min(exam.targetHours, Number((exam.completedHours + addHours).toFixed(1)))
-    db.exams[idx] = {
-      ...exam,
-      completedHours: nextHours,
-    }
-    db.todayFocusBonusMinutes += Math.round(addHours * 60)
+    workspace.exams[idx] = { ...exam, completedHours: nextHours }
+    workspace.todayFocusBonusMinutes += Math.round(addHours * 60)
     writeDb(db)
 
     return NextResponse.json({
-      exam: db.exams[idx],
-      todayFocusMinutes: db.todayFocusBonusMinutes,
+      exam: workspace.exams[idx],
+      todayFocusMinutes: workspace.todayFocusBonusMinutes,
       message: `Added +${addHours}h prep to ${exam.subject}.`,
     })
   } catch {

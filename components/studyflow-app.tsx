@@ -22,19 +22,30 @@ import {
   LogOut,
   UserCheck,
   Hand,
+  CheckSquare,
+  BookMarked,
+  BrainCircuit,
+  BarChart3,
+  Calendar,
 } from 'lucide-react'
 import type {
   DashboardPayload,
-  ExamGoal,
-  FriendActivity,
   SessionCategory,
   SessionColor,
   StudySession,
   UserAccount,
 } from '@/lib/types'
+import { TasksRemindersTab } from './workspace/tasks-reminders-tab'
+import { SubjectsGoalsTab } from './workspace/subjects-goals-tab'
+import { FocusSpacedTab } from './workspace/focus-spaced-tab'
+import { NotesFlashcardsAiTab } from './workspace/notes-flashcards-ai-tab'
+import { AnalyticsLeaderboardTab } from './workspace/analytics-tab'
+import { GroupsResourcesTab } from './workspace/groups-resources-tab'
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const TIME_SLOTS: Array<'09:00' | '11:30' | '14:00' | '17:00'> = ['09:00', '11:30', '14:00', '17:00']
+
+type WorkspaceTab = 'calendar' | 'tasks' | 'subjects' | 'focus' | 'notes' | 'analytics' | 'groups'
 
 function getWeekMeta(weekOffset: number) {
   const baseMonday = new Date(2026, 10, 24)
@@ -74,24 +85,19 @@ function formatClock(totalSeconds: number) {
 
 export default function StudyTrackLandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [activePlanTab, setActivePlanTab] = useState<'all' | 'classes' | 'study'>('all')
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('calendar')
+  const [activePlanTab, setActivePlanTab] = useState<'all' | 'classes' | 'study' | 'exam'>('all')
   const [weekOffset, setWeekOffset] = useState(0)
 
+  const [dashboard, setDashboard] = useState<DashboardPayload | null>(null)
   const [user, setUser] = useState<UserAccount | null>(null)
-  const [sessions, setSessions] = useState<StudySession[]>([])
-  const [exams, setExams] = useState<ExamGoal[]>([])
-  const [friends, setFriends] = useState<FriendActivity[]>([])
-  const [todayFocusMinutes, setTodayFocusMinutes] = useState(225)
-  const [weeklyCompletedHours, setWeeklyCompletedHours] = useState(24.5)
-  const [weeklyTargetHours, setWeeklyTargetHours] = useState(30)
-  const [streakDays, setStreakDays] = useState(14)
   const [icsUrl, setIcsUrl] = useState('https://portal.university.edu/calendar/export.ics')
-  const [importedSummary, setImportedSummary] = useState({ lectures: 14, labs: 4 })
   const [isLoading, setIsLoading] = useState(true)
 
   const [activeTimerMode, setActiveTimerMode] = useState<'pomodoro' | 'open'>('pomodoro')
   const [timerRunning, setTimerRunning] = useState(false)
   const [timerSeconds, setTimerSeconds] = useState(25 * 60)
+  const [timerSubject, setTimerSubject] = useState('DSA & Algorithms')
 
   const [toast, setToast] = useState<{ text: string; type?: 'ok' | 'err' } | null>(null)
   const [authModal, setAuthModal] = useState<{
@@ -121,6 +127,7 @@ export default function StudyTrackLandingPage() {
 
   const [newTitle, setNewTitle] = useState('')
   const [newSubtitle, setNewSubtitle] = useState('')
+  const [newSubject, setNewSubject] = useState('DSA & Algorithms')
   const [newCategory, setNewCategory] = useState<SessionCategory>('study')
   const [newColor, setNewColor] = useState<SessionColor>('focus-emerald')
   const [newDay, setNewDay] = useState(4)
@@ -139,25 +146,14 @@ export default function StudyTrackLandingPage() {
     window.setTimeout(() => setToast(null), 3500)
   }
 
-  const applyDashboard = (data: DashboardPayload) => {
-    setUser(data.user)
-    setSessions(data.sessions)
-    setExams(data.exams)
-    setFriends(data.friends)
-    setTodayFocusMinutes(data.todayFocusMinutes)
-    setWeeklyCompletedHours(data.weeklyCompletedHours)
-    setWeeklyTargetHours(data.weeklyTargetHours)
-    setStreakDays(data.streakDays)
-    if (data.lastImportedIcsUrl) setIcsUrl(data.lastImportedIcsUrl)
-    setImportedSummary(data.importedSummary)
-  }
-
   const fetchDashboard = async (targetWeek = weekOffset) => {
     try {
       const res = await fetch(`/api/dashboard?weekOffset=${targetWeek}`, { cache: 'no-store' })
       if (!res.ok) throw new Error('Failed to load')
       const data: DashboardPayload = await res.json()
-      applyDashboard(data)
+      setDashboard(data)
+      setUser(data.user)
+      if (data.lastImportedIcsUrl) setIcsUrl(data.lastImportedIcsUrl)
     } catch {
       notify('Could not reach backend server.', 'err')
     } finally {
@@ -208,7 +204,7 @@ export default function StudyTrackLandingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           minutes: minutesToLog,
-          subject: 'Algorithms',
+          subject: timerSubject,
           mode: activeTimerMode,
         }),
       })
@@ -251,6 +247,7 @@ export default function StudyTrackLandingPage() {
 
       setAuthModal({ open: false, tab: 'login' })
       setAuthPassword('')
+      await fetchDashboard(weekOffset)
     } catch {
       notify('Network error during authentication.', 'err')
     } finally {
@@ -266,6 +263,7 @@ export default function StudyTrackLandingPage() {
     })
     setUser(null)
     notify('Signed out successfully.')
+    await fetchDashboard(weekOffset)
   }
 
   const handleCreateSession = async (e: React.FormEvent) => {
@@ -281,7 +279,8 @@ export default function StudyTrackLandingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: newTitle,
-          subtitle: newSubtitle || `${newCategory === 'class' ? 'Lecture' : 'Focus'} · ${newDuration}m`,
+          subtitle: newSubtitle || `${newCategory} · ${newDuration}m`,
+          subject: newSubject,
           category: newCategory,
           color: newColor,
           weekOffset,
@@ -299,7 +298,7 @@ export default function StudyTrackLandingPage() {
       setSessionModalOpen(false)
       setNewTitle('')
       setNewSubtitle('')
-      notify('Study session saved to backend!')
+      notify('Session saved to your workspace!')
       await fetchDashboard(weekOffset)
     } catch {
       notify('Failed to save session.', 'err')
@@ -348,7 +347,6 @@ export default function StudyTrackLandingPage() {
         notify(data.error || 'Invalid ICS URL', 'err')
         return
       }
-      setImportedSummary(data.importedSummary)
       notify(data.message)
       await fetchDashboard(weekOffset)
     } catch {
@@ -446,8 +444,9 @@ export default function StudyTrackLandingPage() {
     try {
       const res = await fetch(`/api/dashboard?weekOffset=${weekOffset}`, { method: 'DELETE' })
       const data: DashboardPayload = await res.json()
-      applyDashboard(data)
-      notify('Demo workspace reset to defaults.')
+      setDashboard(data)
+      setUser(data.user)
+      notify('Workspace reset to defaults.')
     } catch {
       notify('Failed to reset demo.', 'err')
     }
@@ -459,15 +458,42 @@ export default function StudyTrackLandingPage() {
 
   const weekMeta = useMemo(() => getWeekMeta(weekOffset), [weekOffset])
 
+  const sessions = dashboard?.sessions || []
+  const tasks = dashboard?.tasks || []
+  const subjects = dashboard?.subjects || []
+  const goals = dashboard?.goals || []
+  const studyLogs = dashboard?.studyLogs || []
+  const notes = dashboard?.notes || []
+  const decks = dashboard?.decks || []
+  const exams = dashboard?.exams || []
+  const friends = dashboard?.friends || []
+  const groupTasks = dashboard?.groupTasks || []
+  const groupNotes = dashboard?.groupNotes || []
+  const resources = dashboard?.resources || []
+  const groupDeadlines = dashboard?.groupDeadlines || []
+
+  const todayFocusMinutes = dashboard?.todayFocusMinutes ?? 225
+  const weeklyCompletedHours = dashboard?.weeklyCompletedHours ?? 20.5
+  const weeklyTargetHours = dashboard?.weeklyTargetHours ?? 30
+  const streakDays = dashboard?.streakDays ?? 14
+  const importedSummary = dashboard?.importedSummary ?? { lectures: 14, labs: 4 }
+
   const filteredSessions = useMemo(() => {
     if (activePlanTab === 'classes') return sessions.filter(s => s.category === 'class')
     if (activePlanTab === 'study') return sessions.filter(s => s.category === 'study')
+    if (activePlanTab === 'exam') return sessions.filter(s => s.category === 'exam')
     return sessions
   }, [sessions, activePlanTab])
 
   const weeklyProgressPct = Math.min(100, Math.round((weeklyCompletedHours / Math.max(1, weeklyTargetHours)) * 100))
   const primaryExam = exams[0]
   const examPct = primaryExam ? Math.min(100, Math.round((primaryExam.completedHours / primaryExam.targetHours) * 100)) : 80
+
+  const jumpToTab = (tab: WorkspaceTab) => {
+    setWorkspaceTab(tab)
+    setMobileMenuOpen(false)
+    document.getElementById('planner-preview')?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   return (
     <div className="studytrack-site">
@@ -484,10 +510,24 @@ export default function StudyTrackLandingPage() {
           </a>
 
           <nav className="st-nav-links">
-            <a href="#planner-preview">Planner Preview</a>
-            <a href="#semester-journey">Features</a>
-            <a href="#semester-journey">Semester Journey</a>
-            <a href="#pricing">Pricing</a>
+            <button type="button" className="nav-tab-link" onClick={() => jumpToTab('calendar')}>
+              Calendar
+            </button>
+            <button type="button" className="nav-tab-link" onClick={() => jumpToTab('tasks')}>
+              Tasks ({tasks.filter(t => t.status !== 'done').length})
+            </button>
+            <button type="button" className="nav-tab-link" onClick={() => jumpToTab('subjects')}>
+              Syllabus & Goals
+            </button>
+            <button type="button" className="nav-tab-link" onClick={() => jumpToTab('notes')}>
+              Notes & AI
+            </button>
+            <button type="button" className="nav-tab-link" onClick={() => jumpToTab('analytics')}>
+              Analytics
+            </button>
+            <button type="button" className="nav-tab-link" onClick={() => jumpToTab('groups')}>
+              Groups
+            </button>
           </nav>
 
           <div className="st-nav-actions">
@@ -537,17 +577,26 @@ export default function StudyTrackLandingPage() {
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
           <div className="st-mobile-menu">
-            <a href="#planner-preview" onClick={() => setMobileMenuOpen(false)}>
-              Planner Preview
+            <a href="#planner-preview" onClick={() => jumpToTab('calendar')}>
+              Calendar & Timetable
             </a>
-            <a href="#semester-journey" onClick={() => setMobileMenuOpen(false)}>
-              Features
+            <a href="#planner-preview" onClick={() => jumpToTab('tasks')}>
+              Tasks & Reminders
             </a>
-            <a href="#semester-journey" onClick={() => setMobileMenuOpen(false)}>
-              Semester Journey
+            <a href="#planner-preview" onClick={() => jumpToTab('subjects')}>
+              Subjects, Syllabus & Goals
             </a>
-            <a href="#pricing" onClick={() => setMobileMenuOpen(false)}>
-              Pricing
+            <a href="#planner-preview" onClick={() => jumpToTab('focus')}>
+              Focus Timer & Spaced Repetition
+            </a>
+            <a href="#planner-preview" onClick={() => jumpToTab('notes')}>
+              Notes, Flashcards & AI
+            </a>
+            <a href="#planner-preview" onClick={() => jumpToTab('analytics')}>
+              Analytics & Leaderboard
+            </a>
+            <a href="#planner-preview" onClick={() => jumpToTab('groups')}>
+              Study Groups & Resources
             </a>
             <div className="st-mobile-cta">
               <button
@@ -570,8 +619,8 @@ export default function StudyTrackLandingPage() {
         <div className="st-hero-glow" />
         <div className="st-container st-hero-content">
           <div className="st-announcement-chip">
-            <span className="chip-badge">New</span>
-            <span>Free study planner & timetable tracker for students</span>
+            <span className="chip-badge">All-in-One</span>
+            <span>Tasks, Syllabus, Pomodoro, Flashcards, AI Assistant & Study Groups</span>
             <Sparkles size={14} className="chip-icon" />
           </div>
 
@@ -581,8 +630,8 @@ export default function StudyTrackLandingPage() {
           </h1>
 
           <p className="st-hero-subhead">
-            Import your school or university timetable in seconds, track focused study hours without
-            the guesswork, and stay accountable with study friends all semester long.
+            Import your timetable, track syllabus completion, generate AI study plans, review
+            flashcards with spaced repetition, and collaborate with your study group.
           </p>
 
           <div className="st-hero-actions">
@@ -598,42 +647,42 @@ export default function StudyTrackLandingPage() {
             </button>
             <a href="#planner-preview" className="st-btn-outline st-btn-lg">
               <Play size={15} fill="currentColor" />
-              <span>Explore Weekly Planner</span>
+              <span>Open Study Workspace</span>
             </a>
           </div>
 
           <div className="st-hero-trust-bar">
             <div className="trust-item">
               <CheckCircle2 size={16} className="text-emerald" />
+              <span>Personal user accounts</span>
+            </div>
+            <div className="trust-divider" />
+            <div className="trust-item">
+              <CheckCircle2 size={16} className="text-emerald" />
+              <span>Auto-reschedule & AI study plans</span>
+            </div>
+            <div className="trust-divider" />
+            <div className="trust-item">
+              <CheckCircle2 size={16} className="text-emerald" />
               <span>Free forever basic plan</span>
-            </div>
-            <div className="trust-divider" />
-            <div className="trust-item">
-              <CheckCircle2 size={16} className="text-emerald" />
-              <span>Syncs with Google, Outlook & Apple</span>
-            </div>
-            <div className="trust-divider" />
-            <div className="trust-item">
-              <CheckCircle2 size={16} className="text-emerald" />
-              <span>No credit card required</span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. PLANNER PREVIEW SECTION */}
+      {/* 3. FULL-STACK STUDY WORKSPACE */}
       <section id="planner-preview" className="st-planner-section">
         <div className="st-container">
           <div className="st-section-header">
-            <span className="st-section-tag">Interactive Planner</span>
-            <h2 className="st-section-title">Your whole semester at a glance.</h2>
+            <span className="st-section-tag">Interactive Workspace</span>
+            <h2 className="st-section-title">Your complete student command center.</h2>
             <p className="st-section-sub">
-              Click any block to mark it complete, switch weeks, or log new sessions directly to the
-              backend database.
+              {user
+                ? `Signed in as ${user.name} — all changes are saved to your personal backend workspace.`
+                : 'Using Demo Workspace — sign up or log in to keep your own private study data.'}
             </p>
           </div>
 
-          {/* Large Desktop Planner Frame */}
           <div className="st-planner-frame">
             {/* Window Topbar */}
             <div className="st-window-topbar">
@@ -649,70 +698,66 @@ export default function StudyTrackLandingPage() {
 
               <div className="st-window-actions">
                 <span className="live-status-pill">
-                  <span className="live-pulse" /> {isLoading ? 'Syncing...' : 'Live Backend'}
+                  <span className="live-pulse" /> {isLoading ? 'Syncing...' : user ? user.name : 'Live Backend'}
                 </span>
               </div>
             </div>
 
-            {/* App Internal Toolbar */}
-            <div className="st-planner-toolbar">
-              <div className="planner-dates-nav">
-                <button
-                  className="nav-arrow-btn"
-                  onClick={() => setWeekOffset(w => w - 1)}
-                  title="Previous week"
-                >
-                  ‹
-                </button>
-                <strong>{weekMeta.rangeLabel}</strong>
-                <button
-                  className="nav-arrow-btn"
-                  onClick={() => setWeekOffset(w => w + 1)}
-                  title="Next week"
-                >
-                  ›
-                </button>
-                <button
-                  className="today-badge clickable"
-                  onClick={() => setWeekOffset(0)}
-                  title="Jump back to current week"
-                >
-                  Today is Fri 28
-                </button>
-              </div>
-
-              <div className="planner-filter-pills">
-                <button
-                  className={`filter-btn ${activePlanTab === 'all' ? 'active' : ''}`}
-                  onClick={() => setActivePlanTab('all')}
-                >
-                  All ({sessions.length} blocks)
-                </button>
-                <button
-                  className={`filter-btn ${activePlanTab === 'classes' ? 'active' : ''}`}
-                  onClick={() => setActivePlanTab('classes')}
-                >
-                  Lectures & Labs
-                </button>
-                <button
-                  className={`filter-btn ${activePlanTab === 'study' ? 'active' : ''}`}
-                  onClick={() => setActivePlanTab('study')}
-                >
-                  Deep Focus
-                </button>
-              </div>
-
+            {/* Workspace Navigation Tabs */}
+            <div className="ws-tabs-bar">
               <button
-                className="st-btn-small-primary"
-                onClick={() => setSessionModalOpen(true)}
+                type="button"
+                className={`ws-tab-btn ${workspaceTab === 'calendar' ? 'active' : ''}`}
+                onClick={() => setWorkspaceTab('calendar')}
               >
-                + Log Study Session
+                <Calendar size={15} /> Timetable
+              </button>
+              <button
+                type="button"
+                className={`ws-tab-btn ${workspaceTab === 'tasks' ? 'active' : ''}`}
+                onClick={() => setWorkspaceTab('tasks')}
+              >
+                <CheckSquare size={15} /> Tasks & Reminders
+              </button>
+              <button
+                type="button"
+                className={`ws-tab-btn ${workspaceTab === 'subjects' ? 'active' : ''}`}
+                onClick={() => setWorkspaceTab('subjects')}
+              >
+                <BookMarked size={15} /> Syllabus, Goals & Auto-Plan
+              </button>
+              <button
+                type="button"
+                className={`ws-tab-btn ${workspaceTab === 'focus' ? 'active' : ''}`}
+                onClick={() => setWorkspaceTab('focus')}
+              >
+                <Clock3 size={15} /> Focus & Spaced Rep
+              </button>
+              <button
+                type="button"
+                className={`ws-tab-btn ${workspaceTab === 'notes' ? 'active' : ''}`}
+                onClick={() => setWorkspaceTab('notes')}
+              >
+                <BrainCircuit size={15} /> Notes, Flashcards & AI
+              </button>
+              <button
+                type="button"
+                className={`ws-tab-btn ${workspaceTab === 'analytics' ? 'active' : ''}`}
+                onClick={() => setWorkspaceTab('analytics')}
+              >
+                <BarChart3 size={15} /> Analytics & Leaderboard
+              </button>
+              <button
+                type="button"
+                className={`ws-tab-btn ${workspaceTab === 'groups' ? 'active' : ''}`}
+                onClick={() => setWorkspaceTab('groups')}
+              >
+                <Users size={15} /> Groups & Resources
               </button>
             </div>
 
             {/* Floating Top Stat Cards Row */}
             <div className="st-stat-cards-row">
-              {/* Stat 1: Focus Time */}
               <div className="st-stat-card">
                 <div className="stat-card-head">
                   <span className="stat-icon-wrap indigo">
@@ -727,7 +772,6 @@ export default function StudyTrackLandingPage() {
                 </div>
               </div>
 
-              {/* Stat 2: Streak */}
               <div className="st-stat-card">
                 <div className="stat-card-head">
                   <span className="stat-icon-wrap amber">
@@ -747,7 +791,6 @@ export default function StudyTrackLandingPage() {
                 </div>
               </div>
 
-              {/* Stat 3: Weekly Goal */}
               <div className="st-stat-card">
                 <div className="stat-card-head">
                   <span className="stat-icon-wrap emerald">
@@ -763,7 +806,6 @@ export default function StudyTrackLandingPage() {
                 </div>
               </div>
 
-              {/* Stat 4: Study Friends Online */}
               <div className="st-stat-card">
                 <div className="stat-card-head">
                   <span className="stat-icon-wrap blue">
@@ -772,7 +814,7 @@ export default function StudyTrackLandingPage() {
                   <span className="stat-label">Friends Studying</span>
                 </div>
                 <div className="friends-avatars-list">
-                  {friends.map(f => (
+                  {friends.slice(0, 2).map(f => (
                     <div key={f.id} className="friend-item">
                       <div className={`friend-avatar ${f.avatarClass}`}>{f.initials}</div>
                       <div>
@@ -785,81 +827,218 @@ export default function StudyTrackLandingPage() {
               </div>
             </div>
 
-            {/* Weekly Calendar Grid */}
-            <div className="st-calendar-scroll-wrap">
-              <div className="st-calendar-grid">
-                <div className="grid-time-header">Time</div>
-                {DAY_NAMES.map((day, idx) => {
-                  const isToday = weekOffset === 0 && idx === 4
-                  return (
-                    <div key={day} className={`grid-day-header ${isToday ? 'is-today' : ''}`}>
-                      <span>{day}</span> <strong>{weekMeta.dayNumbers[idx]}</strong>
-                      {isToday && <span className="today-chip">TODAY</span>}
-                    </div>
-                  )
-                })}
+            {/* TAB 1: WEEKLY CALENDAR */}
+            {workspaceTab === 'calendar' && (
+              <>
+                <div className="st-planner-toolbar">
+                  <div className="planner-dates-nav">
+                    <button
+                      className="nav-arrow-btn"
+                      onClick={() => setWeekOffset(w => w - 1)}
+                      title="Previous week"
+                    >
+                      ‹
+                    </button>
+                    <strong>{weekMeta.rangeLabel}</strong>
+                    <button
+                      className="nav-arrow-btn"
+                      onClick={() => setWeekOffset(w => w + 1)}
+                      title="Next week"
+                    >
+                      ›
+                    </button>
+                    <button
+                      className="today-badge clickable"
+                      onClick={() => setWeekOffset(0)}
+                      title="Jump back to current week"
+                    >
+                      Today is Fri 28
+                    </button>
+                  </div>
 
-                {TIME_SLOTS.map(slot => (
-                  <React.Fragment key={slot}>
-                    <div className="grid-time-slot">{slot}</div>
-                    {DAY_NAMES.map((_, dayIdx) => {
-                      const isTodayCol = weekOffset === 0 && dayIdx === 4
-                      const cellSessions = filteredSessions.filter(
-                        s => s.dayIndex === dayIdx && s.timeSlot === slot
-                      )
+                  <div className="planner-filter-pills">
+                    <button
+                      className={`filter-btn ${activePlanTab === 'all' ? 'active' : ''}`}
+                      onClick={() => setActivePlanTab('all')}
+                    >
+                      All ({sessions.length})
+                    </button>
+                    <button
+                      className={`filter-btn ${activePlanTab === 'classes' ? 'active' : ''}`}
+                      onClick={() => setActivePlanTab('classes')}
+                    >
+                      Classes
+                    </button>
+                    <button
+                      className={`filter-btn ${activePlanTab === 'study' ? 'active' : ''}`}
+                      onClick={() => setActivePlanTab('study')}
+                    >
+                      Study
+                    </button>
+                    <button
+                      className={`filter-btn ${activePlanTab === 'exam' ? 'active' : ''}`}
+                      onClick={() => setActivePlanTab('exam')}
+                    >
+                      Exams
+                    </button>
+                  </div>
 
+                  <button
+                    className="st-btn-small-primary"
+                    onClick={() => setSessionModalOpen(true)}
+                  >
+                    + Log Study Session
+                  </button>
+                </div>
+
+                <div className="st-calendar-scroll-wrap">
+                  <div className="st-calendar-grid">
+                    <div className="grid-time-header">Time</div>
+                    {DAY_NAMES.map((day, idx) => {
+                      const isToday = weekOffset === 0 && idx === 4
                       return (
-                        <div
-                          key={`${slot}-${dayIdx}`}
-                          className={`grid-cell ${isTodayCol ? 'current-day-cell' : ''} ${
-                            cellSessions.length === 0 ? 'empty-cell' : ''
-                          }`}
-                        >
-                          {cellSessions.map(ses => (
-                            <div
-                              key={ses.id}
-                              onClick={() => handleToggleSessionComplete(ses)}
-                              className={`calendar-block ${ses.color} ${ses.inProgress ? 'is-active' : ''} ${
-                                ses.completed ? 'is-completed-block' : ''
-                              }`}
-                              title="Click to toggle completion"
-                            >
-                              <div className="block-top-actions">
-                                {ses.inProgress && !ses.completed && (
-                                  <span className="block-status-pill">IN PROGRESS</span>
-                                )}
-                                {ses.completed && (
-                                  <span className="block-done-pill">
-                                    <Check size={10} /> DONE
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  className="block-del-btn"
-                                  onClick={e => handleDeleteSession(ses.id, e)}
-                                  title="Delete session"
-                                >
-                                  <Trash2 size={11} />
-                                </button>
-                              </div>
-                              <strong>{ses.title}</strong>
-                              <span>{ses.subtitle}</span>
-                            </div>
-                          ))}
-
-                          {isTodayCol && slot === '09:00' && (
-                            <div className="current-time-scrubber">
-                              <div className="scrubber-dot" />
-                              <div className="scrubber-line" />
-                            </div>
-                          )}
+                        <div key={day} className={`grid-day-header ${isToday ? 'is-today' : ''}`}>
+                          <span>{day}</span> <strong>{weekMeta.dayNumbers[idx]}</strong>
+                          {isToday && <span className="today-chip">TODAY</span>}
                         </div>
                       )
                     })}
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
+
+                    {TIME_SLOTS.map(slot => (
+                      <React.Fragment key={slot}>
+                        <div className="grid-time-slot">{slot}</div>
+                        {DAY_NAMES.map((_, dayIdx) => {
+                          const isTodayCol = weekOffset === 0 && dayIdx === 4
+                          const cellSessions = filteredSessions.filter(
+                            s => s.dayIndex === dayIdx && s.timeSlot === slot
+                          )
+
+                          return (
+                            <div
+                              key={`${slot}-${dayIdx}`}
+                              className={`grid-cell ${isTodayCol ? 'current-day-cell' : ''} ${
+                                cellSessions.length === 0 ? 'empty-cell' : ''
+                              }`}
+                            >
+                              {cellSessions.map(ses => (
+                                <div
+                                  key={ses.id}
+                                  onClick={() => handleToggleSessionComplete(ses)}
+                                  className={`calendar-block ${ses.color} ${ses.inProgress ? 'is-active' : ''} ${
+                                    ses.completed ? 'is-completed-block' : ''
+                                  }`}
+                                  title="Click to toggle completion"
+                                >
+                                  <div className="block-top-actions">
+                                    {ses.inProgress && !ses.completed && (
+                                      <span className="block-status-pill">IN PROGRESS</span>
+                                    )}
+                                    {ses.category === 'exam' && (
+                                      <span className="block-exam-pill">EXAM</span>
+                                    )}
+                                    {ses.completed && (
+                                      <span className="block-done-pill">
+                                        <Check size={10} /> DONE
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="block-del-btn"
+                                      onClick={e => handleDeleteSession(ses.id, e)}
+                                      title="Delete session"
+                                    >
+                                      <Trash2 size={11} />
+                                    </button>
+                                  </div>
+                                  <strong>{ses.title}</strong>
+                                  <span>{ses.subtitle}</span>
+                                </div>
+                              ))}
+
+                              {isTodayCol && slot === '09:00' && (
+                                <div className="current-time-scrubber">
+                                  <div className="scrubber-dot" />
+                                  <div className="scrubber-line" />
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* TAB 2: TASKS & DEADLINE REMINDERS */}
+            {workspaceTab === 'tasks' && (
+              <TasksRemindersTab
+                tasks={tasks}
+                subjects={subjects}
+                onRefresh={() => fetchDashboard(weekOffset)}
+                notify={notify}
+              />
+            )}
+
+            {/* TAB 3: SUBJECTS, SYLLABUS, GOALS & AUTO STUDY PLAN */}
+            {workspaceTab === 'subjects' && (
+              <SubjectsGoalsTab
+                subjects={subjects}
+                goals={goals}
+                exams={exams}
+                onRefresh={() => fetchDashboard(weekOffset)}
+                onPlanGenerated={() => setWorkspaceTab('calendar')}
+                notify={notify}
+              />
+            )}
+
+            {/* TAB 4: FOCUS TIMER, SESSION LOG & SPACED REPETITION */}
+            {workspaceTab === 'focus' && (
+              <FocusSpacedTab
+                subjects={subjects}
+                studyLogs={studyLogs}
+                timerRunning={timerRunning}
+                timerSeconds={timerSeconds}
+                activeTimerMode={activeTimerMode}
+                timerSubject={timerSubject}
+                setTimerSubject={setTimerSubject}
+                onToggleRun={() => setTimerRunning(r => !r)}
+                onSwitchMode={switchTimerMode}
+                onLogTimer={logTimerToBackend}
+                onRefresh={() => fetchDashboard(weekOffset)}
+                notify={notify}
+              />
+            )}
+
+            {/* TAB 5: NOTES, FLASHCARDS & AI STUDY ASSISTANT */}
+            {workspaceTab === 'notes' && (
+              <NotesFlashcardsAiTab
+                subjects={subjects}
+                notes={notes}
+                decks={decks}
+                onRefresh={() => fetchDashboard(weekOffset)}
+                notify={notify}
+              />
+            )}
+
+            {/* TAB 6: ANALYTICS, INSIGHTS, BADGES & LEADERBOARD */}
+            {workspaceTab === 'analytics' && dashboard && (
+              <AnalyticsLeaderboardTab data={dashboard} />
+            )}
+
+            {/* TAB 7: STUDY GROUPS, RESOURCES & SHARED CALENDAR */}
+            {workspaceTab === 'groups' && (
+              <GroupsResourcesTab
+                subjects={subjects}
+                groupTasks={groupTasks}
+                groupNotes={groupNotes}
+                resources={resources}
+                groupDeadlines={groupDeadlines}
+                onRefresh={() => fetchDashboard(weekOffset)}
+                notify={notify}
+              />
+            )}
           </div>
         </div>
       </section>
@@ -966,7 +1145,7 @@ export default function StudyTrackLandingPage() {
                   <div className="timer-ring-mock">
                     <div className="timer-inner">
                       <strong>{formatClock(timerSeconds)}</strong>
-                      <span>{timerRunning ? 'Focusing on Algorithms...' : 'Ready · Algorithms'}</span>
+                      <span>{timerRunning ? `Focusing on ${timerSubject}...` : `Ready · ${timerSubject}`}</span>
                     </div>
                   </div>
                   <div className="timer-controls-mock">
@@ -1023,7 +1202,7 @@ export default function StudyTrackLandingPage() {
                     <strong>Study Circle Activity</strong>
                     <span className="live-dot-green">● {friends.length + 1} studying</span>
                   </div>
-                  {friends.map(f => (
+                  {friends.slice(0, 2).map(f => (
                     <div key={f.id} className="feed-row">
                       <div className={`friend-badge ${f.avatarClass === 'a1' ? 'b1' : 'b2'}`}>
                         {f.initials}
@@ -1089,7 +1268,7 @@ export default function StudyTrackLandingPage() {
                         <div className="progress-fill emerald" style={{ width: `${examPct}%` }} />
                       </div>
                       <div className="pacing-sub">
-                        <span>Pacing status:</span>
+                        <span>Suggested: {Math.max(1, Math.ceil((primaryExam.targetHours - primaryExam.completedHours) / Math.max(1, primaryExam.daysLeft)))}h/day</span>
                         <button
                           type="button"
                           className="btn-exam-log"
@@ -1149,7 +1328,7 @@ export default function StudyTrackLandingPage() {
                   <div className="deficit-alert-box">
                     <span className="alert-dot" />
                     <div>
-                      <strong>Subject Balance Score: 94%</strong>
+                      <strong>Peak Window: {dashboard?.analytics.peakTimeOfDay || 'Morning'}</strong>
                       <p>All core courses meet weekly minimum thresholds.</p>
                     </div>
                   </div>
@@ -1310,11 +1489,11 @@ export default function StudyTrackLandingPage() {
 
           <div className="st-footer-links-col">
             <h4>Product</h4>
-            <a href="#planner-preview">Weekly Planner</a>
-            <a href="#semester-journey">Timetable Sync</a>
-            <a href="#semester-journey">Focus Timer</a>
-            <a href="#semester-journey">Friend Accountability</a>
-            <a href="#semester-journey">Exam Readiness</a>
+            <a href="#planner-preview" onClick={() => setWorkspaceTab('calendar')}>Weekly Planner</a>
+            <a href="#planner-preview" onClick={() => setWorkspaceTab('tasks')}>Task Manager</a>
+            <a href="#planner-preview" onClick={() => setWorkspaceTab('focus')}>Focus Timer</a>
+            <a href="#planner-preview" onClick={() => setWorkspaceTab('notes')}>Notes & AI</a>
+            <a href="#planner-preview" onClick={() => setWorkspaceTab('groups')}>Study Groups</a>
           </div>
 
           <div className="st-footer-links-col">
@@ -1381,7 +1560,7 @@ export default function StudyTrackLandingPage() {
               onClick={() =>
                 openInfo(
                   'Pomodoro Technique',
-                  'Work with full focus for 25 minutes, then take a 5-minute break. Use the Focus Timer in Step 02 to log intervals automatically.'
+                  'Work with full focus for 25 minutes, then take a 5-minute break. Use the Focus Timer tab to log intervals directly to any subject.'
                 )
               }
             >
@@ -1409,7 +1588,7 @@ export default function StudyTrackLandingPage() {
               onClick={() =>
                 openInfo(
                   'Privacy Policy',
-                  'Study-Track stores only your timetable blocks, focus logs, and optional account details. We never sell student data or show ads.'
+                  'Study-Track stores each user’s timetable, tasks, notes, and focus logs separately. We never sell student data or show ads.'
                 )
               }
             >
@@ -1459,7 +1638,7 @@ export default function StudyTrackLandingPage() {
           <p>© 2026 Study-Track. Full-stack study planner powered by Next.js API routes.</p>
           <div className="st-footer-bottom-links">
             <button type="button" className="footer-link-btn" onClick={handleResetDemo}>
-              Reset Demo Data
+              Reset Workspace Data
             </button>
             <span>•</span>
             <button
@@ -1582,6 +1761,16 @@ export default function StudyTrackLandingPage() {
                 />
               </label>
               <label>
+                Subject
+                <select value={newSubject} onChange={e => setNewSubject(e.target.value)}>
+                  {subjects.map(s => (
+                    <option key={s.id} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
                 Notes / Room
                 <input
                   type="text"
@@ -1603,6 +1792,7 @@ export default function StudyTrackLandingPage() {
                   >
                     <option value="study">Deep Focus</option>
                     <option value="class">Lecture / Lab</option>
+                    <option value="exam">Exam</option>
                   </select>
                 </label>
                 <label>

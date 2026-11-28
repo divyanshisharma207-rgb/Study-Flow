@@ -1,5 +1,6 @@
+import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
-import { readDb, writeDb } from '@/lib/server-db'
+import { getWorkspaceForToken, writeDb } from '@/lib/server-db'
 import type { StudySession } from '@/lib/types'
 
 export async function POST(req: NextRequest) {
@@ -15,14 +16,15 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const db = readDb()
-    db.lastImportedIcsUrl = cleanUrl
+    const token = (await cookies()).get('studytrack_session')?.value
+    const { db, workspace } = getWorkspaceForToken(token)
+    workspace.lastImportedIcsUrl = cleanUrl
 
-    // Add newly synced lecture/lab blocks if not already present in the target week
     const syncedTemplates: Array<Omit<StudySession, 'id'>> = [
       {
         title: 'CS 301 · Seminar',
         subtitle: 'Synced ICS · 60 min',
+        subject: 'DSA & Algorithms',
         category: 'class',
         color: 'class-indigo',
         weekOffset,
@@ -34,6 +36,7 @@ export async function POST(req: NextRequest) {
       {
         title: 'Database Systems Lab',
         subtitle: 'Synced ICS · 90 min',
+        subject: 'Database Systems',
         category: 'class',
         color: 'class-teal',
         weekOffset,
@@ -46,11 +49,11 @@ export async function POST(req: NextRequest) {
 
     let addedCount = 0
     for (const tpl of syncedTemplates) {
-      const exists = db.sessions.some(
+      const exists = workspace.sessions.some(
         s => s.weekOffset === tpl.weekOffset && s.dayIndex === tpl.dayIndex && s.timeSlot === tpl.timeSlot
       )
       if (!exists) {
-        db.sessions.push({
+        workspace.sessions.push({
           ...tpl,
           id: `ics-${Date.now()}-${addedCount}`,
         })
@@ -58,7 +61,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    db.importedSummary = {
+    workspace.importedSummary = {
       lectures: 14 + (addedCount > 0 ? 1 : 0),
       labs: 4 + (addedCount > 1 ? 1 : 0),
     }
@@ -68,9 +71,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       message: addedCount > 0
         ? `Synced ${addedCount} new calendar block(s) from ICS feed!`
-        : 'Timetable up to date — all 18 blocks already synced.',
-      importedSummary: db.importedSummary,
-      sessions: db.sessions.filter(s => s.weekOffset === weekOffset),
+        : 'Timetable up to date — all blocks already synced.',
+      importedSummary: workspace.importedSummary,
+      sessions: workspace.sessions.filter(s => s.weekOffset === weekOffset),
     })
   } catch {
     return NextResponse.json({ error: 'Failed to sync timetable URL.' }, { status: 400 })
