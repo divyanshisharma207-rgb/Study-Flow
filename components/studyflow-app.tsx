@@ -642,8 +642,8 @@ export default function StudyTrackLandingPage({
                 <Sparkles size={15} /> Plan less. Learn more.
               </span>
               <h1 className="welcome-title">
-                Your semester,
-                <span>under control.</span>
+                Learn at your pace.
+                <span>Grow with confidence.</span>
               </h1>
               <p className="welcome-description">
                 Build a clear study plan, prepare for exams with confidence, and turn every
