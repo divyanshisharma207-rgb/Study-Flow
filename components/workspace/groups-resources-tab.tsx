@@ -156,7 +156,7 @@ export function GroupsResourcesTab({
             />
             <input
               type="text"
-              placeholder="Assignee (e.g. Alex)"
+              placeholder="Assignee (e.g. Aarav)"
               value={taskAssignee}
               onChange={e => setTaskAssignee(e.target.value)}
             />

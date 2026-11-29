@@ -248,7 +248,7 @@ const INITIAL_SESSIONS: StudySession[] = [
   },
   {
     id: 'ses-19',
-    title: 'Study Group: Maya & Alex',
+    title: 'Study Group: Ananya & Aarav',
     subtitle: 'Discord room · 90m',
     subject: 'DSA & Algorithms',
     category: 'study',
@@ -261,7 +261,7 @@ const INITIAL_SESSIONS: StudySession[] = [
   },
   {
     id: 'ses-20',
-    title: 'Library Session: Alex',
+    title: 'Library Session: Aarav',
     subtitle: 'Campus library · 2h',
     subject: 'Database Systems',
     category: 'study',
@@ -384,6 +384,11 @@ export function createInitialWorkspace(): UserWorkspace {
         updatedAt: '2026-11-27T16:20:00Z',
       },
     ],
+    mockQuestions: [],
+    mockTestAttempts: [],
+    revisionSheets: [],
+    doubts: [],
+    gradeEntries: [],
     decks: [
       {
         id: 'deck-1',
@@ -440,8 +445,8 @@ export function createInitialWorkspace(): UserWorkspace {
       {
         id: 'friend-1',
         initials: 'A',
-        name: 'Alex Kim',
-        shortName: 'Alex M.',
+        name: 'Aarav Sharma',
+        shortName: 'Aarav S.',
         subject: 'Algorithms (52m)',
         statusText: 'Operating Systems · 45m focused',
         streakDays: 14,
@@ -450,9 +455,9 @@ export function createInitialWorkspace(): UserWorkspace {
       },
       {
         id: 'friend-2',
-        initials: 'M',
-        name: 'Maya Patel',
-        shortName: 'Maya K.',
+        initials: 'A',
+        name: 'Ananya Patel',
+        shortName: 'Ananya P.',
         subject: 'Organic Chem (25m)',
         statusText: 'Database Systems · Pomodoro 2/4',
         streakDays: 9,
@@ -462,8 +467,8 @@ export function createInitialWorkspace(): UserWorkspace {
       {
         id: 'friend-3',
         initials: 'R',
-        name: 'Rohan Das',
-        shortName: 'Rohan D.',
+        name: 'Rohan Iyer',
+        shortName: 'Rohan I.',
         subject: 'Calculus III (40m)',
         statusText: 'Calculus · Review Deck',
         streakDays: 18,
@@ -472,14 +477,14 @@ export function createInitialWorkspace(): UserWorkspace {
       },
     ],
     groupTasks: [
-      { id: 'gt-1', title: 'Design ER Schema for Campus App', assignee: 'Alex Kim', dueDate: '2026-11-30', done: true },
+      { id: 'gt-1', title: 'Design ER Schema for Campus App', assignee: 'Aarav Sharma', dueDate: '2026-11-30', done: true },
       { id: 'gt-2', title: 'Implement REST API Endpoints', assignee: 'You', dueDate: '2026-12-02', done: false },
-      { id: 'gt-3', title: 'Write Final Presentation Slides', assignee: 'Maya Patel', dueDate: '2026-12-05', done: false },
+      { id: 'gt-3', title: 'Write Final Presentation Slides', assignee: 'Ananya Patel', dueDate: '2026-12-05', done: false },
     ],
     groupNotes: [
       {
         id: 'gn-1',
-        author: 'Alex Kim',
+        author: 'Aarav Sharma',
         title: 'DBMS Project Architecture Decisions',
         content: 'Using PostgreSQL + Next.js App Router. Remember to add index on `user_id` before benchmarking.',
         createdAt: '2026-11-28T10:00:00Z',
@@ -492,7 +497,7 @@ export function createInitialWorkspace(): UserWorkspace {
         title: 'Stanford CS145 Normalization Slides',
         kind: 'link',
         url: 'https://web.stanford.edu/class/cs145/',
-        uploadedBy: 'Maya Patel',
+        uploadedBy: 'Ananya Patel',
         createdAt: '2026-11-26T14:00:00Z',
       },
       {
@@ -629,7 +634,23 @@ export function getWorkspaceForToken(token: string | undefined): {
     db.workspaces[workspaceKey] = createInitialWorkspace()
     writeDb(db)
   }
-  return { db, workspaceKey, workspace: db.workspaces[workspaceKey] }
+  const workspace = db.workspaces[workspaceKey]
+  workspace.mockQuestions ??= []
+  workspace.mockTestAttempts ??= []
+  workspace.revisionSheets ??= []
+  workspace.doubts ??= []
+  workspace.gradeEntries ??= []
+  for (const task of workspace.tasks) {
+    if (!task.kind) {
+      task.kind = /\blab\b/i.test(task.title)
+        ? 'lab'
+        : /\bassignment\b/i.test(task.title)
+          ? 'assignment'
+          : 'task'
+    }
+    if (task.kind !== 'task') task.submissionStatus ??= 'pending'
+  }
+  return { db, workspaceKey, workspace }
 }
 
 export function buildDashboardPayload(token: string | undefined, weekOffset = 0): DashboardPayload {
@@ -713,6 +734,11 @@ export function buildDashboardPayload(token: string | undefined, weekOffset = 0)
     studyLogs: workspace.studyLogs,
     notes: workspace.notes,
     decks: workspace.decks,
+    mockQuestions: workspace.mockQuestions,
+    mockTestAttempts: workspace.mockTestAttempts,
+    revisionSheets: workspace.revisionSheets,
+    doubts: workspace.doubts,
+    gradeEntries: workspace.gradeEntries,
     exams: workspace.exams,
     friends: workspace.friends,
     groupTasks: workspace.groupTasks,

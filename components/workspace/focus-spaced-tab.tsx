@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Clock3, Pause, Play, Repeat, RotateCcw } from 'lucide-react'
 import type { StudyLogEntry, SubjectItem } from '@/lib/types'
 
@@ -9,6 +9,7 @@ interface Props {
   studyLogs: StudyLogEntry[]
   timerRunning: boolean
   timerSeconds: number
+  timerPhase: 'focus' | 'break'
   activeTimerMode: 'pomodoro' | 'open'
   timerSubject: string
   setTimerSubject: (s: string) => void
@@ -29,11 +30,18 @@ function formatClock(totalSeconds: number) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
+const BREAK_SUGGESTIONS = [
+  { title: 'Stretch break', text: 'Stand up and gently stretch your shoulders and back.' },
+  { title: 'Water break', text: 'Drink some water and give your eyes a screen break.' },
+  { title: 'Short walk', text: 'Take a short walk, then return refreshed.' },
+]
+
 export function FocusSpacedTab({
   subjects,
   studyLogs,
   timerRunning,
   timerSeconds,
+  timerPhase,
   activeTimerMode,
   timerSubject,
   setTimerSubject,
@@ -44,6 +52,13 @@ export function FocusSpacedTab({
   notify,
 }: Props) {
   const [manualMins, setManualMins] = useState(45)
+  const [breakSuggestionIndex, setBreakSuggestionIndex] = useState(0)
+
+  useEffect(() => {
+    if (timerPhase === 'break') {
+      setBreakSuggestionIndex(index => (index + 1) % BREAK_SUGGESTIONS.length)
+    }
+  }, [timerPhase])
 
   const spacedQueue = subjects.flatMap(s =>
     s.topics
@@ -106,41 +121,54 @@ export function FocusSpacedTab({
             ))}
           </select>
 
+          <p className="ws-muted">
+            {timerPhase === 'break' ? 'Pomodoro break' : 'Focus session'}
+          </p>
           <div className="ws-big-clock">{formatClock(timerSeconds)}</div>
 
           <div className="timer-controls-mock">
             <button type="button" className="btn-timer-action" onClick={onToggleRun}>
               {timerRunning ? (
                 <>
-                  <Pause size={14} /> Pause
+                  <Pause size={14} /> {timerPhase === 'break' ? 'Pause Break' : 'Pause'}
                 </>
               ) : (
                 <>
-                  <Play size={14} fill="currentColor" /> Start Focus
+                  <Play size={14} fill="currentColor" />
+                  {timerPhase === 'break' ? 'Resume Break' : 'Start Focus'}
                 </>
               )}
             </button>
             <button type="button" className="btn-timer-quiet" onClick={() => onLogTimer()}>
-              <RotateCcw size={14} /> Log & Reset
+              <RotateCcw size={14} /> {timerPhase === 'break' ? 'End Break' : 'Log & Reset'}
             </button>
           </div>
 
-          <div className="ws-row-inline" style={{ marginTop: 12 }}>
-            <input
-              type="number"
-              min={5}
-              max={240}
-              value={manualMins}
-              onChange={e => setManualMins(Number(e.target.value))}
-            />
-            <button
-              type="button"
-              className="st-btn-outline"
-              onClick={() => onLogTimer(manualMins)}
-            >
-              + Log {manualMins}m Manual
-            </button>
-          </div>
+          {timerPhase === 'break' && (
+            <div className="ws-break-prompt" role="status">
+              <strong>{BREAK_SUGGESTIONS[breakSuggestionIndex].title}</strong>
+              <span>{BREAK_SUGGESTIONS[breakSuggestionIndex].text}</span>
+            </div>
+          )}
+
+          {timerPhase === 'focus' && (
+            <div className="ws-row-inline" style={{ marginTop: 12 }}>
+              <input
+                type="number"
+                min={5}
+                max={240}
+                value={manualMins}
+                onChange={e => setManualMins(Number(e.target.value))}
+              />
+              <button
+                type="button"
+                className="st-btn-outline"
+                onClick={() => onLogTimer(manualMins)}
+              >
+                + Log {manualMins}m Manual
+              </button>
+            </div>
+          )}
         </div>
 
         <h5 className="ws-subhead">Recent Study Session Logs</h5>
@@ -181,6 +209,11 @@ export function FocusSpacedTab({
                   <span style={{ color: item.color, fontWeight: 700 }}>{item.subjectName}</span> · Next
                   review: <strong>{item.nextReviewAt}</strong> ({item.intervalDays || 1}d interval)
                 </small>
+                {item.latestQuizScore !== undefined && item.latestQuizScore < 70 && (
+                  <small className="ws-weak-topic">
+                    Weak topic · {item.latestQuizScore}% quiz score · extra revision scheduled
+                  </small>
+                )}
               </div>
               <button
                 type="button"

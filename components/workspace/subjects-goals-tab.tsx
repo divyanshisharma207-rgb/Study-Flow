@@ -1,15 +1,16 @@
 'use client'
 
 import React, { useState } from 'react'
-import { BookMarked, Check, Plus, Sparkles, Target, Trash2 } from 'lucide-react'
-import type { ExamGoal, StudyGoal, SubjectItem } from '@/lib/types'
+import { BookMarked, Calculator, Check, GraduationCap, Plus, Sparkles, Target, Trash2 } from 'lucide-react'
+import type { ExamGoal, GradeEntry, StudyGoal, SubjectItem } from '@/lib/types'
 
 interface Props {
   subjects: SubjectItem[]
   goals: StudyGoal[]
   exams: ExamGoal[]
+  gradeEntries: GradeEntry[]
   onRefresh: () => Promise<void>
-  onPlanGenerated: () => void
+  onPlanGenerated: (weekOffset: number) => void
   notify: (msg: string, type?: 'ok' | 'err') => void
 }
 
@@ -17,6 +18,7 @@ export function SubjectsGoalsTab({
   subjects,
   goals,
   exams,
+  gradeEntries,
   onRefresh,
   onPlanGenerated,
   notify,
@@ -30,9 +32,39 @@ export function SubjectsGoalsTab({
   const [goalHours, setGoalHours] = useState(3)
 
   const [planSubject, setPlanSubject] = useState(subjects[0]?.name || 'Database Systems')
-  const [planDate, setPlanDate] = useState('2026-12-16')
+  const [planDate, setPlanDate] = useState('')
+  const [todayDate, setTodayDate] = useState('')
+  const [latestPlanDate, setLatestPlanDate] = useState('')
   const [planTopics, setPlanTopics] = useState('')
+  const [studyHoursPerDay, setStudyHoursPerDay] = useState(2)
   const [planBusy, setPlanBusy] = useState(false)
+  const [gradeSubject, setGradeSubject] = useState(subjects[0]?.name || '')
+  const [gradeMarks, setGradeMarks] = useState('')
+  const [gradeMaxMarks, setGradeMaxMarks] = useState('100')
+  const [gradeCredits, setGradeCredits] = useState('3')
+
+  React.useEffect(() => {
+    if (!gradeSubject && subjects[0]) setGradeSubject(subjects[0].name)
+  }, [gradeSubject, subjects])
+
+  React.useEffect(() => {
+    const saved = gradeEntries.find(entry => entry.subject === gradeSubject)
+    setGradeMarks(saved ? String(saved.marks) : '')
+    setGradeMaxMarks(saved ? String(saved.maxMarks) : '100')
+    setGradeCredits(saved ? String(saved.credits) : '3')
+  }, [gradeSubject, gradeEntries])
+
+  React.useEffect(() => {
+    const today = new Date()
+    const toDateInput = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    setTodayDate(toDateInput(today))
+    const defaultExamDate = new Date(today)
+    defaultExamDate.setDate(defaultExamDate.getDate() + 14)
+    setPlanDate(toDateInput(defaultExamDate))
+    today.setDate(today.getDate() + 365)
+    setLatestPlanDate(toDateInput(today))
+  }, [])
 
   const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -118,17 +150,109 @@ export function SubjectsGoalsTab({
           subject: planSubject,
           examDate: planDate,
           syllabusInput: planTopics,
+          studyHoursPerDay,
         }),
       })
       const data = await res.json()
       if (!res.ok) return notify(data.error || 'Failed to generate plan', 'err')
-      notify(data.message)
+      notify(`${data.message} Spread across ${data.studyDays} day(s); exam in ${data.daysLeft} day(s).`)
       await onRefresh()
-      onPlanGenerated()
+      onPlanGenerated(data.firstWeekOffset)
+    } catch {
+      notify('Could not generate the study plan. Please try again.', 'err')
     } finally {
       setPlanBusy(false)
     }
   }
+
+  const handleSaveGrade = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      const res = await fetch('/api/study-tools', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save-grade',
+          subject: gradeSubject,
+          marks: Number(gradeMarks),
+          maxMarks: Number(gradeMaxMarks),
+          credits: Number(gradeCredits),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) return notify(data.error || 'Could not save marks.', 'err')
+      notify(data.message)
+      await onRefresh()
+    } catch {
+      notify('Could not save marks.', 'err')
+    }
+  }
+
+  const handleDeleteGrade = async (id: string) => {
+    try {
+      const res = await fetch(`/api/study-tools?type=grade&id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      })
+      if (!res.ok) {
+        const data = await res.json()
+        return notify(data.error || 'Could not remove marks.', 'err')
+      }
+      notify('Marks removed.')
+      await onRefresh()
+    } catch {
+      notify('Could not remove marks.', 'err')
+    }
+  }
+
+  const gradeForPercentage = (percentage: number) => {
+    if (percentage >= 90) return { label: 'A+', points: 10 }
+    if (percentage >= 80) return { label: 'A', points: 9 }
+    if (percentage >= 70) return { label: 'B', points: 8 }
+    if (percentage >= 60) return { label: 'C', points: 7 }
+    if (percentage >= 50) return { label: 'D', points: 6 }
+    if (percentage >= 40) return { label: 'E', points: 5 }
+    return { label: 'F', points: 0 }
+  }
+
+  const enteredMarks = Number(gradeMarks)
+  const enteredMaxMarks = Number(gradeMaxMarks)
+  const enteredCredits = Number(gradeCredits)
+  const gradePreview =
+    gradeSubject &&
+    gradeMarks.trim() !== '' &&
+    gradeMaxMarks.trim() !== '' &&
+    gradeCredits.trim() !== '' &&
+    Number.isFinite(enteredMarks) &&
+    enteredMarks >= 0 &&
+    enteredMaxMarks > 0 &&
+    enteredMarks <= enteredMaxMarks &&
+    enteredCredits > 0
+      ? {
+          subject: gradeSubject,
+          marks: enteredMarks,
+          maxMarks: enteredMaxMarks,
+          credits: enteredCredits,
+          id: 'preview',
+          updatedAt: '',
+        }
+      : null
+  const gradeTotals = [
+    ...gradeEntries.filter(entry => entry.subject !== gradeSubject),
+    ...(gradePreview ? [gradePreview] : []),
+  ].reduce(
+    (total, entry) => {
+      const percentage = (entry.marks / entry.maxMarks) * 100
+      const grade = gradeForPercentage(percentage)
+      return {
+        points: total.points + grade.points * entry.credits,
+        credits: total.credits + entry.credits,
+      }
+    },
+    { points: 0, credits: 0 }
+  )
+  const predictedGrade = gradePreview
+    ? gradeForPercentage((gradePreview.marks / gradePreview.maxMarks) * 100)
+    : null
 
   return (
     <div className="ws-panel-grid">
@@ -177,6 +301,11 @@ export function SubjectsGoalsTab({
                         {t.completed && <Check size={11} />}
                       </button>
                       <span>{t.title}</span>
+                      {t.latestQuizScore !== undefined && (
+                        <small className={t.latestQuizScore < 70 ? 'ws-weak-topic' : 'ws-muted'}>
+                          Quiz {t.latestQuizScore}%{t.latestQuizScore < 70 ? ' · extra revision' : ''}
+                        </small>
+                      )}
                     </label>
                   ))}
                 </div>
@@ -270,28 +399,62 @@ export function SubjectsGoalsTab({
         <hr className="ws-divider" />
         <div className="ws-card-head">
           <h4>
-            <Sparkles size={16} className="text-indigo" /> Auto-Generate Exam Study Plan
+            <Sparkles size={16} className="text-indigo" /> Personalized Exam Study Plan
           </h4>
         </div>
         <form className="ws-inline-form" onSubmit={handleGeneratePlan}>
+          <label className="study-plan-field">
+            <span>Subject or exam name</span>
+            <input
+              type="text"
+              value={planSubject}
+              onChange={e => setPlanSubject(e.target.value)}
+              placeholder="e.g. Biology midterm"
+              maxLength={100}
+              required
+            />
+          </label>
           <div className="st-form-row-2">
-            <select value={planSubject} onChange={e => setPlanSubject(e.target.value)}>
-              {subjects.map(s => (
-                <option key={s.id} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            <input type="date" value={planDate} onChange={e => setPlanDate(e.target.value)} />
+            <label className="study-plan-field">
+              <span>Exam date</span>
+              <input
+                type="date"
+                value={planDate}
+                min={todayDate}
+                max={latestPlanDate}
+                onChange={e => setPlanDate(e.target.value)}
+                required
+              />
+            </label>
+            <label className="study-plan-field">
+              <span>Study time available per day</span>
+              <select
+                value={studyHoursPerDay}
+                onChange={e => setStudyHoursPerDay(Number(e.target.value))}
+              >
+                {[1, 2, 3, 4].map(hours => (
+                  <option key={hours} value={hours}>
+                    {hours} {hours === 1 ? 'hour' : 'hours'}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <textarea
-            rows={2}
-            placeholder="Optional comma-separated topics (or leave blank to use unfinished syllabus topics)..."
-            value={planTopics}
-            onChange={e => setPlanTopics(e.target.value)}
-          />
+          <label className="study-plan-field">
+            <span>Syllabus topics</span>
+            <textarea
+              rows={3}
+              placeholder="Add one topic per line or separate topics with commas..."
+              value={planTopics}
+              onChange={e => setPlanTopics(e.target.value)}
+              maxLength={4000}
+            />
+            <span className="study-plan-hint">
+              Leave blank to use unfinished topics already tracked for this subject.
+            </span>
+          </label>
           <button type="submit" className="st-btn-primary" disabled={planBusy}>
-            <Sparkles size={14} /> {planBusy ? 'Generating...' : 'Distribute Topics Across Calendar'}
+            <Sparkles size={14} /> {planBusy ? 'Building your plan...' : 'Build my study plan'}
           </button>
         </form>
 
@@ -301,6 +464,105 @@ export function SubjectsGoalsTab({
               {ex.subject}: {ex.daysLeft}d left ({ex.completedHours}/{ex.targetHours}h)
             </div>
           ))}
+        </div>
+      </div>
+
+      <div className="ws-card">
+        <div className="ws-card-head">
+          <h4>
+            <Calculator size={16} className="text-indigo" /> Internal Marks & CGPA Estimator
+          </h4>
+          <GraduationCap size={18} className="text-emerald" />
+        </div>
+        <p className="ws-muted">
+          Estimate only: percentage-based 10-point grade bands. Confirm your college&apos;s grading
+          rules.
+        </p>
+        <form className="ws-inline-form" onSubmit={handleSaveGrade}>
+          <label className="study-plan-field">
+            <span>Subject</span>
+            <select value={gradeSubject} onChange={e => setGradeSubject(e.target.value)} required>
+              {subjects.map(subject => (
+                <option key={subject.id} value={subject.name}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="st-form-row-2">
+            <label className="study-plan-field">
+              <span>Internal marks</span>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={gradeMarks}
+                onChange={e => setGradeMarks(e.target.value)}
+                required
+              />
+            </label>
+            <label className="study-plan-field">
+              <span>Maximum marks</span>
+              <input
+                type="number"
+                min="1"
+                step="0.5"
+                value={gradeMaxMarks}
+                onChange={e => setGradeMaxMarks(e.target.value)}
+                required
+              />
+            </label>
+          </div>
+          <label className="study-plan-field">
+            <span>Subject credits</span>
+            <input
+              type="number"
+              min="0.5"
+              max="30"
+              step="0.5"
+              value={gradeCredits}
+              onChange={e => setGradeCredits(e.target.value)}
+              required
+            />
+          </label>
+          {predictedGrade && gradeTotals.credits > 0 && (
+            <div className="ws-grade-summary">
+              <span>
+                Predicted grade <strong>{predictedGrade.label} · {predictedGrade.points}/10</strong>
+              </span>
+              <span>
+                Estimated weighted CGPA <strong>{(gradeTotals.points / gradeTotals.credits).toFixed(2)}/10</strong>
+              </span>
+            </div>
+          )}
+          <button type="submit" className="st-btn-small-primary">
+            Save marks
+          </button>
+        </form>
+
+        <div className="ws-list">
+          {gradeEntries.map(entry => {
+            const percentage = (entry.marks / entry.maxMarks) * 100
+            const grade = gradeForPercentage(percentage)
+            return (
+              <div key={entry.id} className="ws-list-row">
+                <div className="ws-list-main">
+                  <strong>{entry.subject}</strong>
+                  <small>
+                    {entry.marks}/{entry.maxMarks} · {entry.credits} credits · {grade.label} ({grade.points}/10)
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  className="ws-mini-btn danger"
+                  onClick={() => handleDeleteGrade(entry.id)}
+                  aria-label={`Remove ${entry.subject} marks`}
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>

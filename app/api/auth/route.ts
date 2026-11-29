@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       writeDb(db)
 
       const { passwordHash: _ignored, ...safeUser } = newUser
-      const res = NextResponse.json({ user: safeUser, message: `Welcome to Study-Track, ${safeUser.name}!` }, { status: 201 })
+      const res = NextResponse.json({ user: safeUser, message: `Welcome to Study Flow, ${safeUser.name}!` }, { status: 201 })
       res.cookies.set('studytrack_session', token, {
         httpOnly: true,
         sameSite: 'lax',

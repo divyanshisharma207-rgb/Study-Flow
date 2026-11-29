@@ -28,6 +28,8 @@ export interface StudySession {
 
 export type TaskStatus = 'to-do' | 'in progress' | 'done'
 export type TaskPriority = 'High' | 'Medium' | 'Low'
+export type TaskKind = 'task' | 'assignment' | 'lab'
+export type SubmissionStatus = 'pending' | 'submitted' | 'graded'
 
 export interface TaskItem {
   id: string
@@ -38,6 +40,11 @@ export interface TaskItem {
   status: TaskStatus
   scheduledDayIndex?: number
   scheduledTimeSlot?: '09:00' | '11:30' | '14:00' | '17:00'
+  kind?: TaskKind
+  submissionStatus?: SubmissionStatus
+  marksObtained?: number
+  maxMarks?: number
+  teacherFeedback?: string
 }
 
 export interface SyllabusTopic {
@@ -47,6 +54,7 @@ export interface SyllabusTopic {
   lastStudiedAt?: string
   nextReviewAt?: string
   intervalDays?: number
+  latestQuizScore?: number
 }
 
 export interface SubjectItem {
@@ -79,6 +87,60 @@ export interface NoteItem {
   subject: string
   title: string
   content: string
+  updatedAt: string
+}
+
+export interface MockQuestion {
+  id: string
+  subject: string
+  topic: string
+  prompt: string
+  options: string[]
+  correctIndex: number
+  createdAt: string
+}
+
+export interface MockTopicScore {
+  topic: string
+  correct: number
+  total: number
+  percentage: number
+}
+
+export interface MockTestAttempt {
+  id: string
+  subject: string
+  questionCount: number
+  correctAnswers: number
+  scorePercent: number
+  durationSeconds: number
+  topicScores: MockTopicScore[]
+  weakTopics: string[]
+  createdAt: string
+}
+
+export interface RevisionSheet {
+  id: string
+  subject: string
+  content: string
+  updatedAt: string
+}
+
+export interface DoubtItem {
+  id: string
+  subject: string
+  topic: string
+  question: string
+  resolved: boolean
+  createdAt: string
+}
+
+export interface GradeEntry {
+  id: string
+  subject: string
+  marks: number
+  maxMarks: number
+  credits: number
   updatedAt: string
 }
 
@@ -181,6 +243,11 @@ export interface UserWorkspace {
   studyLogs: StudyLogEntry[]
   notes: NoteItem[]
   decks: FlashcardDeck[]
+  mockQuestions: MockQuestion[]
+  mockTestAttempts: MockTestAttempt[]
+  revisionSheets: RevisionSheet[]
+  doubts: DoubtItem[]
+  gradeEntries: GradeEntry[]
   exams: ExamGoal[]
   friends: FriendActivity[]
   groupTasks: GroupTask[]
@@ -217,6 +284,11 @@ export interface DashboardPayload {
   studyLogs: StudyLogEntry[]
   notes: NoteItem[]
   decks: FlashcardDeck[]
+  mockQuestions: MockQuestion[]
+  mockTestAttempts: MockTestAttempt[]
+  revisionSheets: RevisionSheet[]
+  doubts: DoubtItem[]
+  gradeEntries: GradeEntry[]
   exams: ExamGoal[]
   friends: FriendActivity[]
   groupTasks: GroupTask[]
