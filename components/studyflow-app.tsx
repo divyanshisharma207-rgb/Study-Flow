@@ -469,9 +469,38 @@ export default function StudyTrackLandingPage({
   const examPct = primaryExam ? Math.min(100, Math.round((primaryExam.completedHours / primaryExam.targetHours) * 100)) : 80
   const todayDayIndex = (new Date().getDay() + 6) % 7
   const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })
+  const weakTopicSuggestions = subjects.flatMap(subject =>
+    subject.topics
+      .filter(topic => topic.needsRevision || (topic.latestQuizScore !== undefined && topic.latestQuizScore < 70))
+      .map(topic => `${subject.name}: ${topic.title}`)
+  )
+  const nextExam = [...exams].sort((a, b) => a.daysLeft - b.daysLeft)[0]
+  const overdueTasks = tasks.filter(task =>
+    task.status !== 'done' && task.deadline <= new Date().toISOString().slice(0, 10)
+  )
+  const prioritySuggestions = [
+    ...(weakTopicSuggestions.slice(0, 2).map(topic => `Revise weak topic — ${topic}`)),
+    ...(nextExam ? [`Prepare for ${nextExam.subject} — ${nextExam.daysLeft} day${nextExam.daysLeft === 1 ? '' : 's'} remaining`] : []),
+    ...(overdueTasks.length > 0 ? [`Finish ${overdueTasks.length} due task${overdueTasks.length === 1 ? '' : 's'} before new study blocks`] : []),
+  ].slice(0, 4)
 
   return (
     <div className="studytrack-site">
+      <div className="study-background-graphic" aria-hidden="true">
+        <span className="study-bg-grid" />
+        <span className="study-bg-orb study-bg-orb-one" />
+        <span className="study-bg-orb study-bg-orb-two" />
+        <span className="study-bg-book">
+          <i />
+          <i />
+        </span>
+        <span className="study-bg-notes">A<br />B<br />C</span>
+        <span className="study-bg-desk">
+          <i className="study-bg-laptop" />
+          <i className="study-bg-pencil" />
+        </span>
+      </div>
+
       {/* 1. NAVIGATION BAR */}
       <header className="st-navbar">
         <div className="st-nav-container">
@@ -610,11 +639,15 @@ export default function StudyTrackLandingPage({
           <div className="welcome-layout">
             <div className="welcome-copy">
               <span className="welcome-eyebrow">
-                <Sparkles size={15} /> Your study space, made personal
+                <Sparkles size={15} /> Plan less. Learn more.
               </span>
+              <h1 className="welcome-title">
+                Your semester,
+                <span>under control.</span>
+              </h1>
               <p className="welcome-description">
-                Turn exam dates and syllabus into a plan you can follow, then watch every focused
-                session add up.
+                Build a clear study plan, prepare for exams with confidence, and turn every
+                focused session into measurable progress.
               </p>
               <div className="welcome-actions">
                 <Link href={WORKSPACE_PATHS.calendar} className="st-btn-primary st-btn-lg">
@@ -644,6 +677,11 @@ export default function StudyTrackLandingPage({
                   <CheckCircle2 size={16} /> Progress in one place
                 </span>
               </div>
+              <blockquote className="welcome-quote">
+                <span className="welcome-quote-mark" aria-hidden="true">“</span>
+                <p>Success is the sum of small efforts, repeated day in and day out.</p>
+                <cite>Robert Collier</cite>
+              </blockquote>
             </div>
 
             <aside className="welcome-dashboard-card" aria-label="Study progress preview">
@@ -730,7 +768,7 @@ export default function StudyTrackLandingPage({
 
               <div className="st-window-actions">
                 <span className="live-status-pill">
-                  <span className="live-pulse" /> {isLoading ? 'Syncing...' : user ? user.name : 'Live Backend'}
+                  <span className="live-pulse" /> Personal Workspace
                 </span>
               </div>
             </div>
@@ -804,6 +842,33 @@ export default function StudyTrackLandingPage({
                   ))}
                 </div>
               </div>
+            </div>
+
+            <div className="priority-study-panel">
+              <div className="priority-panel-head">
+                <div>
+                  <span className="priority-eyebrow">SMART PRIORITIES</span>
+                  <h3>What to study today</h3>
+                </div>
+                {nextExam && (
+                  <div className="exam-countdown">
+                    <strong>{nextExam.daysLeft}</strong>
+                    <span>days to {nextExam.subject}</span>
+                  </div>
+                )}
+              </div>
+              {prioritySuggestions.length > 0 ? (
+                <ol className="priority-suggestions">
+                  {prioritySuggestions.map((suggestion, index) => (
+                    <li key={`${suggestion}-${index}`}>
+                      <span>{index + 1}</span>
+                      <p>{suggestion}</p>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="priority-empty">No urgent topics or deadlines today. Keep your regular study plan.</p>
+              )}
             </div>
 
             {/* TAB 1: WEEKLY CALENDAR */}

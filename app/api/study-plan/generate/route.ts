@@ -182,6 +182,8 @@ export async function POST(req: NextRequest) {
       existingExam.examDateLabel = exam.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
       existingExam.title = `Exam · ${existingExam.examDateLabel}`
       existingExam.targetHours = finalTopics.length
+      existingExam.reminderDays ??= [7, 3, 1]
+      existingExam.reminderEnabled ??= true
     } else {
       const label = exam.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
       workspace.exams.push({
@@ -193,6 +195,8 @@ export async function POST(req: NextRequest) {
         daysLeft,
         completedHours: 0,
         targetHours: finalTopics.length,
+        reminderDays: [7, 3, 1],
+        reminderEnabled: true,
       })
     }
 

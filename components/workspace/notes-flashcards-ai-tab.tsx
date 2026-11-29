@@ -167,6 +167,10 @@ export function NotesFlashcardsAiTab({
 
   const handleRunAi = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!aiInput.trim()) {
+      notify('Paste notes or enter a topic for the AI assistant.', 'err')
+      return
+    }
     setAiBusy(true)
     try {
       const res = await fetch('/api/ai', {
@@ -177,6 +181,9 @@ export function NotesFlashcardsAiTab({
       const data = await res.json()
       if (!res.ok) return notify(data.error || 'AI request failed', 'err')
       setAiOutput(data.result)
+      notify(data.provider === 'openai' ? 'OpenAI answer ready.' : 'Study assistant answer ready.')
+    } catch {
+      notify('Could not connect to the AI assistant.', 'err')
     } finally {
       setAiBusy(false)
     }

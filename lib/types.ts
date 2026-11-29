@@ -55,6 +55,7 @@ export interface SyllabusTopic {
   nextReviewAt?: string
   intervalDays?: number
   latestQuizScore?: number
+  needsRevision?: boolean
 }
 
 export interface SubjectItem {
@@ -203,6 +204,8 @@ export interface ExamGoal {
   daysLeft: number
   completedHours: number
   targetHours: number
+  reminderDays: number[]
+  reminderEnabled: boolean
 }
 
 export interface FriendActivity {

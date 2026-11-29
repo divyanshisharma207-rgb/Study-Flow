@@ -214,6 +214,11 @@ export function FocusSpacedTab({
                     Weak topic · {item.latestQuizScore}% quiz score · extra revision scheduled
                   </small>
                 )}
+                {item.needsRevision && (
+                  <small className="ws-weak-topic">
+                    Needs revision · scheduled for today
+                  </small>
+                )}
               </div>
               <button
                 type="button"

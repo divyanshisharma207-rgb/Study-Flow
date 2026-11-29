@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { BookMarked, Calculator, Check, GraduationCap, Plus, Sparkles, Target, Trash2 } from 'lucide-react'
+import { Bell, BookMarked, Calculator, Check, GraduationCap, Plus, Sparkles, Target, Trash2 } from 'lucide-react'
 import type { ExamGoal, GradeEntry, StudyGoal, SubjectItem } from '@/lib/types'
 
 interface Props {
@@ -42,6 +42,12 @@ export function SubjectsGoalsTab({
   const [gradeMarks, setGradeMarks] = useState('')
   const [gradeMaxMarks, setGradeMaxMarks] = useState('100')
   const [gradeCredits, setGradeCredits] = useState('3')
+  const [examTitle, setExamTitle] = useState('')
+  const [examSubject, setExamSubject] = useState(subjects[0]?.name || '')
+  const [examDate, setExamDate] = useState('')
+  const [examTargetHours, setExamTargetHours] = useState(20)
+  const [examReminders, setExamReminders] = useState(true)
+  const [examReminderDays, setExamReminderDays] = useState([7, 3, 1])
 
   React.useEffect(() => {
     if (!gradeSubject && subjects[0]) setGradeSubject(subjects[0].name)
@@ -62,9 +68,32 @@ export function SubjectsGoalsTab({
     const defaultExamDate = new Date(today)
     defaultExamDate.setDate(defaultExamDate.getDate() + 14)
     setPlanDate(toDateInput(defaultExamDate))
+    setExamDate(toDateInput(defaultExamDate))
     today.setDate(today.getDate() + 365)
     setLatestPlanDate(toDateInput(today))
   }, [])
+
+  React.useEffect(() => {
+    if (!examSubject && subjects[0]) setExamSubject(subjects[0].name)
+  }, [examSubject, subjects])
+
+  React.useEffect(() => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    for (const exam of exams) {
+      if (!exam.reminderEnabled) continue
+      const date = new Date(`${exam.examDate}T00:00:00`)
+      const daysLeft = Math.ceil((date.getTime() - today.getTime()) / 86_400_000)
+      if (daysLeft < 0 || !exam.reminderDays?.includes(daysLeft)) continue
+      const key = `studyflow-exam-${exam.id}-${daysLeft}`
+      if (window.localStorage.getItem(key)) continue
+      new Notification(`Exam in ${daysLeft === 0 ? 'today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'}`}`, {
+        body: `${exam.title} - ${exam.subject}`,
+      })
+      window.localStorage.setItem(key, 'shown')
+    }
+  }, [exams])
 
   const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -104,6 +133,18 @@ export function SubjectsGoalsTab({
     await onRefresh()
   }
 
+  const handleMarkWeakTopic = async (subjectId: string, topicId: string) => {
+    const res = await fetch('/api/subjects', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subjectId, topicId, action: 'mark-weak' }),
+    })
+    const data = await res.json()
+    if (!res.ok) return notify(data.error || 'Could not update revision status.', 'err')
+    notify(data.message)
+    await onRefresh()
+  }
+
   const handleAddGoal = async (e: React.FormEvent) => {
     e.preventDefault()
     const res = await fetch('/api/goals', {
@@ -136,6 +177,64 @@ export function SubjectsGoalsTab({
 
   const handleDeleteGoal = async (id: string) => {
     await fetch(`/api/goals?id=${id}`, { method: 'DELETE' })
+    await onRefresh()
+  }
+
+  const handleAddExam = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      const res = await fetch('/api/exams', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: examSubject,
+          title: examTitle,
+          examDate,
+          targetHours: examTargetHours,
+          reminderEnabled: examReminders,
+          reminderDays: examReminderDays,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) return notify(data.error || 'Could not add exam.', 'err')
+
+      if (examReminders && 'Notification' in window && Notification.permission === 'default') {
+        await Notification.requestPermission()
+      }
+      setExamTitle('')
+      setExamTargetHours(20)
+      notify(data.message)
+      await onRefresh()
+    } catch {
+      notify('Could not add the exam.', 'err')
+    }
+  }
+
+  const handleTestExamReminder = async (exam: ExamGoal) => {
+    if (!('Notification' in window)) {
+      notify('Browser notifications are not supported in this browser.', 'err')
+      return
+    }
+    const permission = Notification.permission === 'granted'
+      ? 'granted'
+      : await Notification.requestPermission()
+    if (permission !== 'granted') {
+      notify('Enable browser notifications to receive exam reminders.', 'err')
+      return
+    }
+    new Notification('Study Flow Exam Reminder', {
+      body: `${exam.title} - ${exam.daysLeft === 0 ? 'today' : `in ${exam.daysLeft} days`}`,
+    })
+    notify('Exam notification sent.')
+  }
+
+  const handleDeleteExam = async (examId: string) => {
+    const res = await fetch(`/api/exams?examId=${encodeURIComponent(examId)}`, {
+      method: 'DELETE',
+    })
+    const data = await res.json()
+    if (!res.ok) return notify(data.error || 'Could not remove exam.', 'err')
+    notify(data.message)
     await onRefresh()
   }
 
@@ -301,11 +400,23 @@ export function SubjectsGoalsTab({
                         {t.completed && <Check size={11} />}
                       </button>
                       <span>{t.title}</span>
+                      {t.needsRevision && (
+                        <small className="ws-weak-topic">
+                          Needs revision · review today
+                        </small>
+                      )}
                       {t.latestQuizScore !== undefined && (
                         <small className={t.latestQuizScore < 70 ? 'ws-weak-topic' : 'ws-muted'}>
                           Quiz {t.latestQuizScore}%{t.latestQuizScore < 70 ? ' · extra revision' : ''}
                         </small>
                       )}
+                      <button
+                        type="button"
+                        className={`ws-mini-btn ${t.needsRevision ? 'active' : ''}`}
+                        onClick={() => handleMarkWeakTopic(s.id, t.id)}
+                      >
+                        {t.needsRevision ? 'Clear weak' : 'Needs revision'}
+                      </button>
                     </label>
                   ))}
                 </div>
@@ -399,6 +510,71 @@ export function SubjectsGoalsTab({
         <hr className="ws-divider" />
         <div className="ws-card-head">
           <h4>
+            <Bell size={16} className="text-indigo" /> Exam Details & Reminders
+          </h4>
+        </div>
+        <form className="ws-inline-form exam-details-form" onSubmit={handleAddExam}>
+          <div className="st-form-row-2">
+            <label className="study-plan-field">
+              <span>Exam name</span>
+              <input
+                type="text"
+                value={examTitle}
+                onChange={e => setExamTitle(e.target.value)}
+                placeholder="e.g. Biology Midterm"
+                maxLength={100}
+              />
+            </label>
+            <label className="study-plan-field">
+              <span>Subject</span>
+              <select value={examSubject} onChange={e => setExamSubject(e.target.value)} required>
+                {subjects.map(subject => (
+                  <option key={subject.id} value={subject.name}>{subject.name}</option>
+                ))}
+                {subjects.length === 0 && <option value="General Studies">General Studies</option>}
+              </select>
+            </label>
+          </div>
+          <div className="st-form-row-2">
+            <label className="study-plan-field">
+              <span>Exam date</span>
+              <input
+                type="date"
+                value={examDate}
+                min={todayDate}
+                max={latestPlanDate}
+                onChange={e => setExamDate(e.target.value)}
+                required
+              />
+            </label>
+            <label className="study-plan-field">
+              <span>Study goal (hours)</span>
+              <input
+                type="number"
+                value={examTargetHours}
+                min={1}
+                max={500}
+                onChange={e => setExamTargetHours(Number(e.target.value))}
+                required
+              />
+            </label>
+          </div>
+          <label className="ws-check-row">
+            <input
+              type="checkbox"
+              checked={examReminders}
+              onChange={e => setExamReminders(e.target.checked)}
+            />
+            <span>Browser reminders at 7, 3, and 1 days before the exam</span>
+          </label>
+          <button type="submit" className="st-btn-primary">
+            <Bell size={14} /> Add exam & reminders
+          </button>
+        </form>
+
+        <hr className="ws-divider" />
+        <div className="ws-card-head">
+          <h4>
             <Sparkles size={16} className="text-indigo" /> Personalized Exam Study Plan
           </h4>
         </div>
@@ -460,8 +636,22 @@ export function SubjectsGoalsTab({
 
         <div className="ws-exam-mini-list">
           {exams.map(ex => (
-            <div key={ex.id} className="ws-pill">
-              {ex.subject}: {ex.daysLeft}d left ({ex.completedHours}/{ex.targetHours}h)
+            <div key={ex.id} className="ws-exam-reminder-card">
+              <div>
+                <strong>{ex.title}</strong>
+                <span>{ex.subject} · {ex.daysLeft >= 0 ? `${ex.daysLeft}d left` : 'Completed'} · {ex.completedHours}/{ex.targetHours}h</span>
+                {ex.reminderEnabled && (
+                  <small><Bell size={11} /> Reminders enabled</small>
+                )}
+              </div>
+              <div className="ws-exam-card-actions">
+                <button type="button" className="ws-mini-btn" onClick={() => handleTestExamReminder(ex)}>
+                  Notify
+                </button>
+                <button type="button" className="ws-mini-btn danger" onClick={() => handleDeleteExam(ex.id)} aria-label={`Delete ${ex.title}`}>
+                  <Trash2 size={12} />
+                </button>
+              </div>
             </div>
           ))}
         </div>

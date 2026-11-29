@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest) {
     const { subjectId, topicId, action } = body as {
       subjectId: string
       topicId: string
-      action?: 'toggle' | 'review'
+      action?: 'toggle' | 'review' | 'mark-weak'
     }
 
     const token = (await cookies()).get('studytrack_session')?.value
@@ -66,7 +66,22 @@ export async function PATCH(req: NextRequest) {
     const topic = subj.topics.find(t => t.id === topicId)
     if (!topic) return NextResponse.json({ error: 'Topic not found.' }, { status: 404 })
 
-    const todayIso = '2026-11-28'
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    if (action === 'mark-weak') {
+      topic.needsRevision = !topic.needsRevision
+      topic.completed = false
+      topic.intervalDays = topic.needsRevision ? 1 : topic.intervalDays
+      topic.nextReviewAt = addDaysIso(todayIso, topic.needsRevision ? 1 : topic.intervalDays || 3)
+      writeDb(db)
+      return NextResponse.json({
+        topic,
+        message: topic.needsRevision
+          ? `Marked "${topic.title}" for revision. It will appear in today's priority list.`
+          : `Removed weak-topic flag from "${topic.title}".`,
+      })
+    }
     if (action === 'review') {
       const nextInterval = topic.intervalDays ? Math.min(30, topic.intervalDays * 2 + 1) : 3
       topic.lastStudiedAt = todayIso

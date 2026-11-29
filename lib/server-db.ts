@@ -429,6 +429,8 @@ export function createInitialWorkspace(): UserWorkspace {
         daysLeft: 18,
         completedHours: 32,
         targetHours: 40,
+        reminderDays: [7, 3, 1],
+        reminderEnabled: true,
       },
       {
         id: 'exam-2',
@@ -467,8 +469,8 @@ export function createInitialWorkspace(): UserWorkspace {
       {
         id: 'friend-3',
         initials: 'R',
-        name: 'Rohan Iyer',
-        shortName: 'Rohan I.',
+        name: 'Rohan Gupta',
+        shortName: 'Rohan G.',
         subject: 'Calculus III (40m)',
         statusText: 'Calculus · Review Deck',
         streakDays: 18,
@@ -576,9 +578,13 @@ export function writeDb(store: StudyTrackStore): void {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true })
     }
-    fs.writeFileSync(dbPath, JSON.stringify(store, null, 2), 'utf8')
-  } catch {
-    // in-memory fallback
+    const tempPath = `${dbPath}.tmp`
+    fs.writeFileSync(tempPath, JSON.stringify(store, null, 2), 'utf8')
+    fs.renameSync(tempPath, dbPath)
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('Failed to persist Study Flow database:', error)
+    }
   }
 }
 
@@ -650,6 +656,10 @@ export function getWorkspaceForToken(token: string | undefined): {
     }
     if (task.kind !== 'task') task.submissionStatus ??= 'pending'
   }
+  for (const exam of workspace.exams) {
+    exam.reminderDays ??= [7, 3, 1]
+    exam.reminderEnabled ??= true
+  }
   return { db, workspaceKey, workspace }
 }
 
@@ -657,6 +667,15 @@ export function buildDashboardPayload(token: string | undefined, weekOffset = 0)
   const { workspace } = getWorkspaceForToken(token)
   const user = getUserFromToken(token)
   const weekSessions = workspace.sessions.filter(s => s.weekOffset === weekOffset)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  workspace.exams = workspace.exams.map(exam => {
+    const examDate = new Date(`${exam.examDate}T00:00:00`)
+    const daysLeft = Number.isNaN(examDate.getTime())
+      ? exam.daysLeft
+      : Math.max(0, Math.ceil((examDate.getTime() - today.getTime()) / 86_400_000))
+    return { ...exam, daysLeft }
+  })
 
   const completedWeekMinutes = weekSessions
     .filter(s => s.completed)

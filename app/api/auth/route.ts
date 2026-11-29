@@ -1,7 +1,13 @@
 import crypto from 'crypto'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
-import { hashPassword, readDb, verifyPassword, writeDb } from '@/lib/server-db'
+import { getUserFromToken, hashPassword, readDb, verifyPassword, writeDb } from '@/lib/server-db'
+
+export async function GET() {
+  const cookieStore = await cookies()
+  const token = cookieStore.get('studytrack_session')?.value
+  return NextResponse.json({ user: getUserFromToken(token) })
+}
 
 export async function POST(req: NextRequest) {
   try {

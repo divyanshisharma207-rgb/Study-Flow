@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
             Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
           },
           body: JSON.stringify({
-            model: 'gpt-4o-mini',
+            model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
             messages: [{ role: 'user', content: promptMap[mode] }],
             max_tokens: 450,
           }),
@@ -42,8 +42,15 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ result: text, provider: 'openai' })
           }
         }
-      } catch {
-        // Fall back cleanly to built-in academic engine
+        let apiError = 'OpenAI request failed.'
+        try {
+          const errorJson = await aiRes.json()
+          apiError = errorJson.error?.message || apiError
+        } catch {}
+        console.warn(`OpenAI unavailable (${aiRes.status}): ${apiError}`)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not reach OpenAI.'
+        console.warn(`OpenAI unavailable: ${message}`)
       }
     }
 
